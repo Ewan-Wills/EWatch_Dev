@@ -23,6 +23,9 @@ bool writeConsole(const char *line);    // modules/write/write_view.cpp
 #if EW_APP_MOTION
 #include "motion_engine.h"   // `motion ...` console commands
 #endif  // EW_APP_MOTION
+#if EW_APP_STOCKS
+void stocksFeedLine(const char *line);  // modules/stocks/stocks.cpp
+#endif  // EW_APP_STOCKS
 #include "power_mgr.h"     // powerStatsPrint / powerSelfTest for the console
 #include "ewsim.h"         // `sim ...` host test commands
 
@@ -316,6 +319,7 @@ static void cmdLogClear() {
 // ewlogConsolePaused() report false so the app's own Serial reader stays off.
 // The app's PC data path is therefore inert under test. RAM only: a reboot
 // restores normal behaviour.
+static const size_t kConsoleLineMax = 320;   // console line buffer (consoleTask)
 static volatile bool sConsolePaused = false;
 static volatile bool sAppWantsPause = false;
 static volatile bool sKeepConsole = false;
@@ -390,6 +394,14 @@ static void handleLine(char *line) {
   } else if (cfLinkConsole(line)) {
     // `cf ...` commands (modules/claudeface/cf_link.cpp)
 #endif  // EW_APP_CLAUDEFACE
+#if EW_APP_STOCKS
+  } else if (line[0] == '>' && line[1] == '>') {
+    // Stocks data frames that reach the console: with `keepcon 1` (ewt,
+    // ewsim_host fixtures) the app's own reader is off and the console keeps
+    // Serial. A line that filled the buffer may be cut: never parse it.
+    if (strlen(line) < kConsoleLineMax - 1) stocksFeedLine(line);
+    else Serial.println("stocks: line too long, dropped");
+#endif  // EW_APP_STOCKS
   } else if (ewsimHandleLine(line)) {
     // host test command (ewsim.cpp)
   } else {
@@ -399,7 +411,7 @@ static void handleLine(char *line) {
 
 
 static void consoleTask(void *) {
-  static char line[320];   // Claude face #CF STATE frames are ~170 chars (96 cut them)
+  static char line[kConsoleLineMax];   // Claude face #CF STATE frames are ~170 chars (96 cut them)
   size_t pos = 0;
   for (;;) {
     if (sConsolePaused) pos = 0;  // drop any half-typed line
