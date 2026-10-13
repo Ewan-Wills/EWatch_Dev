@@ -11,6 +11,9 @@
 #if EW_APP_MOUSE
 #include "btmouse.h"
 #endif  // EW_APP_MOUSE
+#if EW_APP_PEDOMETER
+#include "pedometer.h"
+#endif  // EW_APP_PEDOMETER
 #include <Arduino.h>
 #include <Wire.h>
 #include <Preferences.h>
@@ -426,6 +429,9 @@ void setup() {
   hapticSetStrengthPct(model.hapticStrength);   // honor saved strength immediately
   controllerInit();
   EWLOGD("SYS", "init stage=controller");
+#if EW_APP_PEDOMETER
+  pedoBegin();                  // today's steps + the week from NVS (before the I/O task feeds it)
+#endif  // EW_APP_PEDOMETER
   ewlogMountFs();               // LittleFS ring sink + RTC-mirror persist
   photoStoreInit();             // /img scan + background selection (needs FS)
   EWLOGD("SYS", "init stage=fs");

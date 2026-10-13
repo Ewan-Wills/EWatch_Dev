@@ -19,6 +19,9 @@
 #if EW_APP_MOTION
 #include "motion_engine.h"   // motion LM: sample feed + action hook
 #endif  // EW_APP_MOTION
+#if EW_APP_PEDOMETER
+#include "pedometer.h"       // background step counter: sample feed + 1 Hz service
+#endif  // EW_APP_PEDOMETER
 #include "view.h"
 #include "event.h"
 #include "apptimer.h"
@@ -541,6 +544,9 @@ static void taskIO(void *) {
     if (accOk) gestFeed(ax, ay, az);     // wake soak trace: ~1 s after a wake
 #endif  // EW_APP_WAKESOAK
     ewsimAccel(accOk, ax, ay, az);       // host tilt/shake override (ewsim)
+#if EW_APP_PEDOMETER
+    pedoFeed(accOk, ax, ay, az);         // step detector (after ewsim, so `tilt` walks count)
+#endif  // EW_APP_PEDOMETER
     if (accOk) {
       uint32_t d = (uint32_t)abs(ax - pax) + abs(ay - pay) + abs(az - paz);
       pax = ax; pay = ay; paz = az;
@@ -637,6 +643,10 @@ static void taskIO(void *) {
       }
     }
 
+#if EW_APP_PEDOMETER
+    if (cycle % 50 == 25) pedoService(); // midnight rollover, goal buzz, periodic NVS save
+#endif  // EW_APP_PEDOMETER
+
     cycle++;
     vTaskDelay(pdMS_TO_TICKS(20));
   }
@@ -645,6 +655,9 @@ static void taskIO(void *) {
 // Drop the LDO latch and stop. Called from the render task in response to
 // global power-off triggers (3 s button hold) or from PowerOffView.
 static void shutdownNow() {
+#if EW_APP_PEDOMETER
+  pedoSave();                          // today's steps survive the power-off
+#endif  // EW_APP_PEDOMETER
   ewlogFlush();                        // buffered log lines (ewlog) before the rail drops
   if (gfx) {
     gfx->fillScreen(BLACK);
@@ -843,6 +856,9 @@ void enterDeepSleep() {
     rtcDay = model.day; rtcMon = model.month; rtcYear = model.year;
     rtcOk = model.rtcOk; }
 
+#if EW_APP_PEDOMETER
+  pedoSave();                       // deep-sleep wake is a reboot: keep today's steps
+#endif  // EW_APP_PEDOMETER
   EWLOGI("PWR", "state=DEEP_SLEEP wake_touch=%d wake_btn=%d wake_imu=%d",
          wkTouch ? 1 : 0, wkBtn ? 1 : 0, wkImu ? 1 : 0);
   ewlogSetState("DEEP");

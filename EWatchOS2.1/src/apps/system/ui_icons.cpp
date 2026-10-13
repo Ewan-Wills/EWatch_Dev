@@ -254,6 +254,17 @@ void drawIcon(Arduino_GFX *d, Icon ic, int16_t cx, int16_t cy, int16_t s,
       thickLine(d, cx + sc(s, 3, 12), y0, cx + sc(s, 5, 12), y0 - sc(s, 1, 12), t, color);
       break;
     }
+#if EW_APP_PEDOMETER
+    case Icon::Steps: {                // two footprints, left one lower
+      for (int f = 0; f < 2; f++) {
+        int16_t fx = cx + (f ? sc(s, 3, 12) : -sc(s, 3, 12));
+        int16_t fy = cy + (f ? -sc(s, 2, 12) : sc(s, 2, 12));
+        d->fillRoundRect(fx - sc(s, 2, 12), fy - sc(s, 4, 12), sc(s, 4, 12), sc(s, 5, 12), sc(s, 2, 12), color);  // sole
+        d->fillCircle(fx, fy + sc(s, 3, 12), sc(s, 3, 24), color);                                               // heel
+      }
+      break;
+    }
+#endif  // EW_APP_PEDOMETER
     case Icon::Book: {                 // open book: two pages + text lines
       int16_t q = sc(s, 4, 12), ph = sc(s, 5, 12), lg = sc(s, 2, 12);
       d->fillRoundRect(cx - q - 1, cy - ph, q, ph * 2, 2, color);

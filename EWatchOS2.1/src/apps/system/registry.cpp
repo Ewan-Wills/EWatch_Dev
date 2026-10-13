@@ -69,6 +69,9 @@
 #if EW_APP_WAKESOAK
 #include "wake_soak.h"
 #endif  // EW_APP_WAKESOAK
+#if EW_APP_PEDOMETER
+#include "pedometer_view.h"
+#endif  // EW_APP_PEDOMETER
 #include "particles.h"
 #include "boids.h"
 #include "tunnel.h"
@@ -159,6 +162,9 @@ static const AuraEntry kTopApps[] = {
 #if EW_APP_WAKESOAK
   { "Wake Soak", Icon::Info,      aura::kOrange, Screen::WakeSoak,    nullptr },
 #endif  // EW_APP_WAKESOAK
+#if EW_APP_PEDOMETER
+  { "Steps",     Icon::Steps,     aura::kGreen,  Screen::Pedometer,   nullptr },
+#endif  // EW_APP_PEDOMETER
 #if defined(EWATCH_ENABLE_QR) && EWATCH_ENABLE_QR
   { "QR Share",  Icon::QR,        aura::kBlue,   Screen::QRCode,      nullptr },
 #endif
@@ -389,6 +395,9 @@ View *viewFor(Screen s) {
 #if EW_APP_WAKESOAK
     case Screen::WakeSoak:        return &vWakeSoak;
 #endif  // EW_APP_WAKESOAK
+#if EW_APP_PEDOMETER
+    case Screen::Pedometer:       return pedometerViewPtr();
+#endif  // EW_APP_PEDOMETER
     case Screen::Particles:       return &vParticles;
     case Screen::Boids:           return &vBoids;
     case Screen::TunnelRacer:     return &vTunnel;

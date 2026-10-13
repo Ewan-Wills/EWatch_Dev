@@ -23,6 +23,9 @@ bool writeConsole(const char *line);    // modules/write/write_view.cpp
 #if EW_APP_MOTION
 #include "motion_engine.h"   // `motion ...` console commands
 #endif  // EW_APP_MOTION
+#if EW_APP_PEDOMETER
+#include "pedometer.h"       // `pedo ...` console commands
+#endif  // EW_APP_PEDOMETER
 #include "power_mgr.h"     // powerStatsPrint / powerSelfTest for the console
 #include "ewsim.h"         // `sim ...` host test commands
 
@@ -380,6 +383,10 @@ static void handleLine(char *line) {
   } else if (motionConsole(line)) {
     // motion LM commands (modules/motion/motion_engine.cpp)
 #endif  // EW_APP_MOTION
+#if EW_APP_PEDOMETER
+  } else if (pedoConsole(line)) {
+    // `pedo ...` status / test hooks (modules/pedometer/pedometer.cpp)
+#endif  // EW_APP_PEDOMETER
 #if EW_APP_MOUSE
   } else if (mouseHandleLine(line)) {
     // BLE mouse test report (modules/mouse/btmouse.cpp)
