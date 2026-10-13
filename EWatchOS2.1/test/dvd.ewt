@@ -1,0 +1,38 @@
+# module test: build with EW_APPS=dvd
+# DVD bouncing logo: opens, animates at >= 25 fps (its own fps log, because
+# partial redraws are far below one full frame of pixels per frame, so
+# `expect fps` would read ~2), bounces, HUD tap, double tap / long press speed,
+# chip taps, side button and swipe-right back. Taps are timed by the app
+# (single tap fires 300 ms after release, once no second tap came).
+wake
+goto DVD
+expect screen DVD
+expect log DVD:.enter.saver=0 1500
+expect log DVD:.fps=(2[5-9]|3[0-9]) 2600
+expect log DVD:.fps=.*bounces=[1-9] 6000
+tap 120 140
+expect log DVD:.hud=0 1000
+dtap 120 140
+expect log DVD:.speed=2x 1000
+expect nolog DVD:.hud=
+long 120 140 1000
+expect log DVD:.speed=4x 1000
+expect nolog DVD:.hud=
+tap 120 140
+expect log DVD:.hud=1 1000
+tap 120 253
+expect log DVD:.tilt=1 1000
+tap 120 253
+expect log DVD:.tilt=0 1000
+tap 50 253
+expect log DVD:.speed=1x 1000
+expect screen DVD
+expect noerr
+snap dvd
+btn short
+expect screen AppList
+goto DVD
+expect screen DVD
+swipe r
+expect screen AppList
+expect noerr
