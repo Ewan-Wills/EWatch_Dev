@@ -40,6 +40,7 @@ compiled only when a build asks for them. The standard build has none.
 | `pet` | virtual pet (tamagotchi) |
 | `spotify` | Spotify Connect remote + web-page sign-in (also `env:ewatch_secrets`) |
 | `wakesoak` | wake soak test + wake gesture traces; Mac side in `companions/wakesoak/` |
+| `pedometer` | Steps: step counter running in the background (also in screen-off), goal ring, 7-day chart; see its NOTES.md |
 
 ```
 EW_APPS="doom pet" pio run -t upload      # any modules, either board env

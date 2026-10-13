@@ -43,6 +43,7 @@ set instead: `custom_apps = doom books` in an `[env:...]` that
 | `macropad` | touch macro grid -> Mac |
 | `motion` | on-device motion language model (gesture actions) |
 | `mouse` | BLE mouse: global cursor, click/drag, scroll |
+| `pedometer` | Steps: background step counter, goal ring, 7-day chart (NVS) |
 | `pet` | tamagotchi |
 | `printstream` | 3D-printer camera + stats |
 | `racer` | OutRun-style racer |
