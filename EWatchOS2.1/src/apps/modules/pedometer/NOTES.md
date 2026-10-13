@@ -203,3 +203,10 @@ filled= drains= fifo= bg= goal_hit=` and a `PEDO hist` line (today, then h1..h7)
   is the wake soak (1-3 s bursts). Public wrist datasets with annotated steps exist
   (e.g. Clemson's wrist pedometer dataset); downloading one was left for Ewan to approve.
   Better still: record his own 200-step walks and add them to the host test.
+
+## Hardware check (V2.0, 2026-10-13, App demos session)
+- Flashed `EW_APPS=pedometer` + cherry-picked "hold 240 MHz while USB is plugged in" (ad6ea3a).
+- `test/pedometer.ewt` FAILS on hardware at step 130 (today=0): the detector reads the real MMA
+  FIFO (`drains=42 fifo=1004`), so ewsim `tilt` never reaches it. The watch lay still on the desk
+  and counted 0, which is right. The scripted walk is a simulator-only test; accuracy needs the
+  real 200-step walk (below).
