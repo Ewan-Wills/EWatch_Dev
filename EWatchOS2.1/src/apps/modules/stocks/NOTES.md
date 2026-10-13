@@ -1,5 +1,78 @@
 # stocks module notes
 
+## v2 (2026-10-13, branch feat/stocks-zoom): zoom levels, live ticks, colours
+
+What changed (Ewan's request: zoom levels down to second-by-second, popular
+tickers, more colour, a time axis):
+
+- **Zoom levels** 1M (1 s points), 5M (5 s), 1H (1 min), 1D (15 min or 5-min bars),
+  1W (1 h), 1MO (4 h or daily). Chips under the price show them; the y axis
+  auto-scales (eased) to the visible window, so cent moves on BTC fill the chart.
+- **Time axis** with labels per level: HH:MM:SS (1M), HH:MM (5M, 1H, 1D at 6 h),
+  weekday (1W), "6 Oct" (1MO, Monday weeks). Labels in the Mac's local time (>>NOW tz).
+- **Live scroll:** for a ticker fed live (PT in the last 30 s) the right edge is "now",
+  so the line scrolls continuously between ticks (~20 fps, 50 ms frames) and a
+  pulsing dot marks the latest point. Polled data eases to its new right edge.
+- **Sessions:** stock data with overnight gaps (or covering < 80 % of the window) is
+  drawn by index instead of time, with a dotted separator at each gap.
+- **Colours:** per-ticker accent (badge, active chip, page dot, dashed price line),
+  green/red line + gradient fill by the change over the window, price flashes
+  green/red on each tick, status pill LIVE (green, pulsing) / PROXY (purple) /
+  DELAYED (orange) / CLOSED (grey, "last session") / STALE (no tick for 30 s) /
+  TEST DATA (magenta, fixtures; always shown for TEST, never replaced by STALE).
+- **Controls:** swipe left or tap the right half of the chart = next ticker; tap the
+  left half = previous; swipe up = zoom in (shorter window), swipe down = zoom out;
+  tap a chip = that level; long press = auto-cycle on/off (5 s, progress bar under
+  the dots). Swipe right / side button / top-left = back (OS-wide; swipe right is
+  never used in-app). Empty levels are skipped when zooming; a requested level with
+  no data shows the nearest one that has data (requested chip outlined).
+- **Demo / companion-driven:** `>>VIEW SYM res` and `>>AUTO secs` (no buzz for
+  these; touch moves buzz). Used by the real-watch recording driver.
+
+### Files
+- `stocks_store.{h,cpp}`: data model + protocol parser + window/axis maths, pure C++
+  (also compiled by `companions/stocks/test/store_host.cpp`). Protocol spec in the header.
+- `stocks.{h,cpp}`: the view, RX task, `stocksFeedLine()`.
+- OS hook: `core/ewlog.cpp` forwards `>>` console lines to `stocksFeedLine` (EW_APP_STOCKS).
+  With `keepcon 1` (ewt, ewsim_host) the app's reader stays off and the console keeps
+  Serial, so data and ewsim input share the port. Lines that filled the 320-char
+  console buffer are dropped, never parsed cut.
+
+### Memory and speed
+- Store: 12 tickers x 8,724 B = 104,688 B in PSRAM (heap_caps_malloc SPIRAM, falls
+  back to malloc). Static RAM +104 B. Flash +13,348 B (EW_APPS=stocks, ewatch_v20:
+  2,107,689 -> 2,121,037 B).
+- Drawing goes into the shared frame canvas; only changed bands are pushed with
+  startWrite + writeAddrWindow + bus->writePixels (header rows 0-123 when the text
+  changes, chart rows 124-279 every frame while live). A canvas flush() would be
+  ~49 ms per frame (per-pixel). UNVERIFIED on hardware: real fps (sim shows ~16
+  distinct frames/s at 50 ms pacing, SPI-costed).
+
+### Verified (2026-10-13, first-person)
+- `EW_APPS=stocks pio run -e ewatch_v20` SUCCESS; `EW_APPS=all` SUCCESS (94.2 % flash).
+- Host: `python3 companions/stocks/test/test_stocks.py` 31/31 (encoder <-> C++ parser
+  round trips, live bucketing vs Python, windows/labels/prices, fallback, backoff,
+  market hours, poller threads) incl. 5 failing controls; with the checkers stubbed
+  dead, all 5 controls fail (the checker can fail).
+- ewsim_host: `test/stocks.ewt` PASS; the same script with one wrong expectation FAILs.
+  UI walk-through with real recorded prices replayed as TEST data: all six zoom
+  levels, six tickers, chip tap, swipes, auto-cycle, previous-tap, CLOSED fallback,
+  legacy >>TICK; contact sheets read.
+- NOT done: anything on the real watch (it was in use by another session). The
+  recording driver is ready: see the KB `video-editing/projects/ewatch-app-clips/stocksrec.py`.
+
+### Open
+- Stocks do not tick every second: Nasdaq's real-time last sale changes every
+  1-3 s (one request per stock, parallel), CNBC's quote cache (S&P 500, Nasdaq 100,
+  oil) only every ~10 s (measured: 6 distinct quotes in 35 one-second polls). The
+  1M window for stocks therefore has ~10-20 points; crypto/gold get one per second.
+- Hardware: fps, touch zones and the long-press threshold need a real-watch check.
+- Holidays are not modelled in the US-hours check (a source saying not REG_MKT wins).
+
+---
+
+## History (v1)
+
 Carried over from the stand-alone `stocks/` folder it was developed in
 (before 2026-10-09). OS-wide parts of these notes may be out of date.
 

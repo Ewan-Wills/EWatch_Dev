@@ -1,77 +1,80 @@
-# stocks — PC companion (`stocks_feed.py`)
+# stocks companion (`stocks_feed.py`, v2)
 
-Polls Yahoo Finance's keyless **v8 chart** endpoint for your tickers and pushes
-each one to the watch over USB serial. The watch does no networking — this
-script is the only thing that talks to the internet.
-
-## Install
-
-```sh
-cd ShortsApps/stocks/pc
-python3 -m venv .venv && source .venv/bin/activate   # optional but tidy
-pip install -r requirements.txt                      # just pyserial
-```
+Fetches real market data from free, keyless sources and pushes it to the
+watch's Stocks app over USB serial: history for six zoom levels plus live
+points. The watch does no networking. Protocol: `../../src/apps/modules/stocks/stocks_store.h`.
 
 ## Run
 
-Flash + plug in the watch first, close any serial monitor (the port is
-single-owner), then:
+Flash a build with `EW_APPS=stocks`, open Stocks on the watch, close any serial
+monitor (the port has one owner), then:
 
 ```sh
-python3 stocks_feed.py --tickers AAPL,MSFT,GOOGL,TSLA,NVDA --interval 60
+pip install -r requirements.txt          # pyserial only
+python3 stocks_feed.py                   # default tickers BTC,GOLD,SPX,NVDA,ETH,TSLA,NDX,AAPL,OIL
+python3 stocks_feed.py --tickers BTC,ETH,GOLD,NVDA --auto 6      # watch auto-cycles every 6 s
+python3 stocks_feed.py --showcase BTC/1M/5,BTC/5M/4,GOLD/1M/4,SPX/1M/4   # drive the watch
+python3 stocks_feed.py --no-serial --once                        # print the frames
+python3 stocks_feed.py --check-sources                           # which sources work right now
 ```
 
-- `--port` — serial device. Omit to auto-detect `/dev/cu.usbmodem*` (macOS).
-  Override with e.g. `--port /dev/cu.usbmodem1101`.
-- `--tickers` — comma-separated symbols (default `AAPL,MSFT,GOOGL,TSLA,NVDA`).
-  US equities are bare tickers (`AAPL`). UK/LSE listings use the `.L` suffix
-  (`VOD.L`); indices start with `^` (`^GSPC` = S&P 500, `^FTSE`); FX pairs look
-  like `GBPUSD=X`. (These are Yahoo symbols — the same ones that work in the
-  URL above.)
-- `--interval` — seconds between full polls (default `60`).
-- `--points` — sparkline length in daily closes (default `20`, max `32`).
-- `--once` — poll a single time and exit (handy for a quick test).
-- `--no-serial` — print the frames to stdout instead of opening the port, so
-  you can check the live data without the watch plugged in.
+Options: `--port`, `--live-interval` (crypto poll, 1 s), `--stock-interval` (2 s),
+`--history-every` (120 s, round robin), `--warmup` (poll before the first send, so
+stocks have per-second history), `--no-cache`.
 
-On start the script sends `>>CLEAR` so the watch's list matches this run, then
-loops: for each symbol it fetches the latest quote + recent daily closes and
-sends one `>>TICK` frame. Progress is logged to stderr:
+Startup: `>>CLEAR`, `>>NOW`, one `>>META` per ticker, `>>HIST` for every zoom level,
+then live `>>PT` points. NOW/META every 30 s; one ticker's coarse history is
+refreshed every `--history-every / N` seconds. Lines are paced (~25 KB/s) and kept
+under 300 chars.
 
+## Sources (tested 2026-10-13 16:45-17:20 UK, both while the US market was open)
+
+| ticker | live quote | history | status shown |
+|---|---|---|---|
+| BTC, ETH, SOL | Binance `ticker/price` (1 s) -> Coinbase -> Kraken | Binance klines 1s/1m/15m/1h/4h -> Coinbase candles/trades -> Kraken OHLC/trades | LIVE |
+| GOLD | PAXG (gold-backed token) on Binance -> Coinbase -> Kraken | same | PROXY |
+| NVDA, TSLA, AAPL | Nasdaq real-time last sale (1-3 s per request, run in parallel) -> CNBC -> Yahoo | CNBC bars 1M/5M/1H/1D -> Nasdaq chart/historical -> Yahoo | LIVE in US hours, else CLOSED |
+| SPX, NDX | CNBC quote (real time, cache refreshes ~10 s) -> Nasdaq (NDX only, not real time) -> Yahoo | CNBC bars | LIVE in US hours, else CLOSED |
+| OIL (WTI) | CNBC `@CL.1` (10 min delayed) -> Yahoo | CNBC bars | DELAYED (CLOSED if the quote is > 20 min old) |
+
+- **Yahoo** answered HTTP 429 from both Macs all day: it is last in every chain and
+  the per-host backoff (15 s doubling to 10 min) stops it being hammered.
+- **Stooq** returns an HTML 404 for every quote URL: removed.
+- **TradingView scanner** works keyless but is 15 min delayed (`delayed_streaming_900`): not used.
+- US regular hours are 09:30-16:00 New York = 14:30-21:00 UK. Outside them stocks get
+  no live points and show CLOSED with the last session; the watch's 1M request then
+  falls back to 1H. Holidays are not modelled (a source saying the market is not
+  REG_MKT wins).
+- Binance prices are in USDT, Coinbase/Kraken in USD: a fallback switch can move the
+  price by ~0.1 %. Which source fed what is logged.
+- Prices are never invented: if every source fails, nothing is sent and the watch
+  shows STALE (or keeps the last real data).
+
+History is cached in `~/.cache/ewatch-stocks/` (zoom levels 1H and up), so a restart
+draws at once.
+
+## Tests
+
+```sh
+python3 test/test_stocks.py      # from EWatchOS2.1/companions/stocks or anywhere
 ```
-  AAPL: 182.52 (+1.34%)  spark[20]
+Builds `test/store_host.cpp` with the firmware's own `stocks_store.cpp` and checks
+the Python encoder against it, live bucketing, windows and axis labels, source
+fallback and backoff (fake sources, no network), market hours. Five failing
+controls (broken encoder, unaligned buckets, dead parser) must be caught.
+
+`test/make_fixture.py OUT.ewt --plan ui|clip` records real prices for ~100 s and
+writes an ewsimrec script that replays them offline with status TEST (magenta
+"TEST DATA" pill on the watch). Use it for simulator UI checks:
+
+```sh
+cd ../../../tools/ewsim_host
+EW_APPS=stocks ./ewsimrec ../../EWatchOS2.1 --snap /tmp/snaps OUT.ewt
 ```
 
-Open the **Stocks** app on the watch (swipe up → Stocks). Swipe left / up / down
-(or tap the left/right half of the screen) to move between tickers. Right-swipe
-or the SW2 button goes back.
+## Gotcha: PlatformIO's python and HTTPS
 
-## Yahoo notes / gotchas
-
-- **Endpoint:** one keyless request per symbol per poll —
-  `https://query1.finance.yahoo.com/v8/finance/chart/<SYM>?range=1mo&interval=1d`
-  (the script also falls back to `query2...` if `query1` rate-limits). No API
-  key and no "crumb" are needed, but a **browser User-Agent is required** —
-  Yahoo returns `403`/`429` to a bare agent, so the script sends a Mozilla UA.
-- **Symbol format:** bare tickers for US equities (`AAPL`, `MSFT`, `TSLA`).
-  UK/LSE uses `.L` (`VOD.L`); indices use `^` (`^GSPC`, `^FTSE`); FX pairs are
-  `GBPUSD=X`. A bad symbol comes back as a Yahoo error and is logged + skipped.
-- **Rate limits:** Yahoo throttles heavy or datacenter/VPN traffic with `429`.
-  The script logs `fetch failed (HTTP 429 ...)` and **skips that symbol rather
-  than pushing bad data**. If you hit it: raise `--interval`, use fewer tickers,
-  and run from a normal home connection (cloud/VPN IPs get limited hardest). A
-  handful of tickers at 60 s is well within limits from a home network.
-- **Prices:** the big number is `meta.regularMarketPrice` (live). The percentage
-  is change vs `meta.chartPreviousClose`. The sparkline is the last N daily
-  closes (`indicators.quote[0].close`, nulls dropped) with the live price
-  swapped in as the final point — so it's end-of-day granularity, not intraday
-  ticks, but it ends "now".
-
-## Serial protocol
-
-See `../NOTES.md` for the full frame spec. In short, newline-terminated ASCII:
-
-```
->>TICK <symbol> <price> <changePct> <nPoints> <p0> <p1> ... <p(n-1)>
->>CLEAR
-```
+`ewt.py` re-execs into `~/.platformio/penv/bin/python`. That portable Python points
+OpenSSL at a CA file from its CI build machine, so every HTTPS request fails with
+CERTIFICATE_VERIFY_FAILED. `Http` picks a CA bundle that exists (certifi, then
+`/etc/ssl/cert.pem`).
