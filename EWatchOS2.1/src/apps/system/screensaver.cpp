@@ -9,6 +9,9 @@
 #if EW_APP_WAKESOAK
 #include "wake_soak.h"
 #endif  // EW_APP_WAKESOAK
+#if EW_APP_DVD
+#include "dvd.h"           // optional bouncing-logo saver (toggled in the DVD app)
+#endif  // EW_APP_DVD
 #include <Arduino_GFX_Library.h>
 #include "display.h"
 #include "ui_kit.h"
@@ -48,9 +51,21 @@ public:
     pressStartMs = 0;
     if (gfx) gfx->fillScreen(BLACK);
     backlightSet(saverBrightness());
+#if EW_APP_DVD
+    dvd = dvdSaverEnabled();
+    if (dvd) dvdSaverEnter();
+#endif  // EW_APP_DVD
   }
 
+#if EW_APP_DVD
+  uint16_t desiredFrameMs() const override { return dvd ? dvdSaverFrameMs() : 0; }
+#endif  // EW_APP_DVD
+
   void onExit() override {
+#if EW_APP_DVD
+    if (dvd) dvdSaverExit();
+    dvd = false;
+#endif  // EW_APP_DVD
     uint8_t br;
     { ModelLock lk; br = model.brightness; }
     backlightSet(br);
@@ -58,6 +73,9 @@ public:
 
   void render() override {
     if (!gfx) return;
+#if EW_APP_DVD
+    if (dvd) { dvdSaverRender(); return; }
+#endif  // EW_APP_DVD
     if (drawn) return;                   // static — nothing changes per frame
     const uint16_t *bg = photoBgGet();   // render task: safe to decode here
     if (bg) gfx->draw16bitRGBBitmap(0, 0, (uint16_t *)bg, 240, 280);
@@ -128,6 +146,9 @@ private:
   uint32_t entryMs      = 0;       // for the post-entry input grace window
   bool     pressActive  = false;   // a finger is currently down
   uint32_t pressStartMs = 0;       // when it went down (for the hold confirm)
+#if EW_APP_DVD
+  bool     dvd          = false;   // bouncing-logo saver instead of the painting
+#endif  // EW_APP_DVD
 };
 
 static ScreenSaverView sSaver;
