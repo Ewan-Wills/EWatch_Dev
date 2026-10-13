@@ -49,7 +49,8 @@ Steps are the ewt language: `goto NAME`, `tap X Y`, `dtap X Y`, `long X Y [MS]`,
 `tilt GX GY GZ` / `tilt off`, `shake [MS]`, `wake`, `gest CODE [X Y]`,
 `touch down X Y` / `touch up`, `wait MS`, `snap NAME`, `state`,
 `expect screen|log|nolog|noerr|fps`, `keepcon on|off`, `raw LINE`, `show [RE]`.
-There is one host-only step: `xcheck` compares ewsim's own bus-tap screenshot with the
+Host-only steps: `rawq LINE` injects a console line without the 500 ms wait `raw` adds
+(for data fixtures, e.g. the Stocks app's `>>` frames). `xcheck` compares ewsim's own bus-tap screenshot with the
 panel model (they should match, 0 px). `golden` / `expect snap` are not supported.
 
 Exit codes: 0 PASS, 1 a step or expect failed, 2 bad script or usage (checked

@@ -260,6 +260,17 @@ static bool isInt(const std::string &s) {
 
 // Validate the whole script before the watch boots: a typo or an unknown
 // screen must fail loudly, not render 10 s of the wrong thing.
+// `expect log|nolog RE [MS]`: the regex is the rest of the line (spaces allowed),
+// an optional trailing integer is the timeout. Same pattern as ewt.py.
+static bool logArgs(const std::string &step, std::string &re, int &ms) {
+  static const std::regex pat(R"(^\s*expect\s+(?:no)?log\s+(.+?)(?:\s+(\d+))?\s*$)");
+  std::smatch m;
+  if (!std::regex_match(step, m, pat)) return false;
+  re = m[1].str();
+  ms = m[2].matched ? atoi(m[2].str().c_str()) : 1500;
+  return true;
+}
+
 static std::string validate(const std::string &step) {
   auto a = words(step);
   const std::string &c = a[0];
@@ -293,12 +304,15 @@ static std::string validate(const std::string &step) {
   if (c == "snap") return a.size() <= 2 ? "" : "usage: snap NAME";
   if (c == "keepcon") return a.size() == 2 ? "" : "usage: keepcon on|off";
   if (c == "raw") return a.size() >= 2 ? "" : "usage: raw LINE";
+  if (c == "rawq") return a.size() >= 2 ? "" : "usage: rawq LINE";
   if (c == "expect") {
     if (a.size() < 2) return "usage: expect screen|log|nolog|noerr|fps ...";
     if (a[1] == "screen") return a.size() == 3 && screenId(a[2]) >= 0 ? "" : "expect screen: unknown screen; known: " + screenList();
     if (a[1] == "log" || a[1] == "nolog") {
-      try { std::regex r(a.size() > 2 ? a[2] : ""); } catch (...) { return "bad regex"; }
-      return a.size() >= 3 ? "" : "usage: expect log RE [MS]";
+      std::string re; int ms;
+      if (a.size() < 3 || !logArgs(step, re, ms)) return "usage: expect log RE [MS]";
+      try { std::regex r(re); } catch (...) { return "bad regex"; }
+      return "";
     }
     if (a[1] == "noerr") return "";
     if (a[1] == "fps") return a.size() == 3 ? "" : "usage: expect fps MIN";
@@ -410,6 +424,8 @@ static bool runStep(const std::string &step) {
     sMark = host_serial_tx_size();
     host_serial_inject((step.substr(4) + "\n").c_str());
     vTaskDelay(500);
+  } else if (c == "rawq") {               // host-only: inject a console line, no wait (data fixtures)
+    host_serial_inject((step.substr(5) + "\n").c_str());
   } else if (c == "show") {
     std::regex rx(a.size() > 1 ? step.substr(5) : ".*");
     for (auto &l : linesSince(sMark)) if (std::regex_search(l, rx)) sNotes.push_back("log: " + l.substr(0, 200));
@@ -422,15 +438,16 @@ static bool runStep(const std::string &step) {
       if (got != want)
         return fail("expected screen " + a[2] + ", got " + (got >= 0 && got < kEwsimScreenCount ? kEwsimScreens[got] : std::to_string(got)));
     } else if (a[1] == "log" || a[1] == "nolog") {
-      std::regex rx(a[2]);
+      std::string re; int ms = 1500;
+      logArgs(step, re, ms);
+      std::regex rx(re);
       if (a[1] == "log") {
-        int ms = a.size() > 3 ? atoi(a[3].c_str()) : 1500;
         uint64_t dl = sim_now_us() + (uint64_t)ms * 1000;
         for (;;) {
           bool hit = false;
           for (auto &l : linesSince(sMark)) if (std::regex_search(l, rx)) hit = true;
           if (hit) break;
-          if (sim_now_us() > dl) return fail("no log line matching /" + a[2] + "/ within " + std::to_string(ms) + " ms");
+          if (sim_now_us() > dl) return fail("no log line matching /" + re + "/ within " + std::to_string(ms) + " ms");
           vTaskDelay(50);
         }
       } else {
