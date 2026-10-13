@@ -61,7 +61,17 @@ tickers, more colour, a time axis):
 - NOT done: anything on the real watch (it was in use by another session). The
   recording driver is ready: see the KB `video-editing/projects/ewatch-app-clips/stocksrec.py`.
 
+### Real-watch recording result and the replay clip (2026-10-13 evening)
+- The coordinator ran stocksrec.py on the watch at 17:22: the app looked right in ewt
+  snaps, but `ewt record` got 44 frames in 28 s (bad=6) with stale rows: full-chart
+  redraws at 20 fps exceed the USB rec link. Ewan chose a simulator replay of real
+  prices for the video: KB `video-editing/projects/ewatch-app-clips/clips/stocks-zoom-replay.mp4`,
+  from `companions/stocks/test/fixtures/capture-20261013-1727.json` (see the companion README).
+- REPLAY status (teal pill) exists for that: sim/console only, see stocks_store.h.
+
 ### Open
+- `ewt record` cannot keep up with this app's redraw rate over USB; a live-on-watch
+  clip needs a lower frame rate while recording or a camera.
 - Stocks do not tick every second: Nasdaq's real-time last sale changes every
   1-3 s (one request per stock, parallel), CNBC's quote cache (S&P 500, Nasdaq 100,
   oil) only every ~10 s (measured: 6 distinct quotes in 35 one-second polls). The

@@ -72,6 +72,21 @@ cd ../../../tools/ewsim_host
 EW_APPS=stocks ./ewsimrec ../../EWatchOS2.1 --snap /tmp/snaps OUT.ewt
 ```
 
+## Captures and REPLAY (video without the watch)
+
+`test/capture.py --secs 240` records real prices (history for every zoom level +
+every live point) into `test/fixtures/capture-YYYYMMDD-HHMM.json` with the capture
+window, the source per ticker and the real status in its header fields.
+`test/replay.py CAPTURE OUT.ewt --start 210 --secs 29 [--plan ...]` writes an ewsimrec
+script that plays it back at real pace with status REPLAY: the simulator shows a teal
+"REPLAY 13 OCT" pill (date of the prices). REPLAY is accepted only from the console in
+EWSIM_HOST builds; watch builds and the app's own reader reject the whole META line,
+and stocks_feed.py never sends it. Synthetic test data keeps TEST DATA.
+
+`fixtures/capture-20261013-1727.json`: 17:27:00-17:31:01 UK on 13 Oct 2026, US market
+open. BTC/ETH/GOLD (PAXG) from Binance, 240 points each (1/s); NVDA/TSLA from Nasdaq,
+81 each (~3 s); SPX from CNBC, 39 (~6 s). History from Binance klines / CNBC bars.
+
 ## Gotcha: PlatformIO's python and HTTPS
 
 `ewt.py` re-execs into `~/.platformio/penv/bin/python`. That portable Python points
