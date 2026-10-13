@@ -26,6 +26,9 @@
 #if EW_APP_WRITE
 #include "write_text.h"
 #endif  // EW_APP_WRITE
+#if EW_APP_PEDOMETER
+#include "pedometer.h"    // keeps counting steps from the MMA FIFO while dark
+#endif  // EW_APP_PEDOMETER
 #include "ewsim.h"
 
 // ---------------------------------------------------------------------------
@@ -610,13 +613,19 @@ static void enterScreenOff() {
   // wake's trace starts BEFORE its trigger (after the baseline read: with the
   // FIFO on, OUT regs return FIFO entries).
   const bool soakFifo = soakEnabled();
-  const bool fifoOn = soakFifo || (raiseWake && sRaiseCheck);   // raise check needs the history
+  bool fifoOn = soakFifo || (raiseWake && sRaiseCheck);   // raise check needs the history
 #else
   // Raise check: keep the last ~640 ms of wrist motion in the MMA FIFO, the
   // turn reference (after the baseline read: with the FIFO on, OUT regs
   // return FIFO entries).
-  const bool fifoOn = raiseWake && sRaiseCheck;
+  bool fifoOn = raiseWake && sRaiseCheck;
 #endif  // EW_APP_WAKESOAK
+#if EW_APP_PEDOMETER
+  // Pedometer: the FIFO buffers 640 ms of motion; the loop below wakes every
+  // ~480 ms to drain it into the step detector (the I/O task is parked).
+  const bool pedoBg = pedoSleepCounting();
+  if (pedoBg) fifoOn = true;
+#endif  // EW_APP_PEDOMETER
   if (fifoOn) fifoArmQuiet();
 
   for (;;) {
@@ -629,9 +638,17 @@ static void enterScreenOff() {
     uint32_t sinceOff = now - offStartMs;
     uint32_t deepIn = toDeepSec == 0 ? 0xFFFFFFFFu
                     : (sinceOff >= (uint32_t)toDeepSec * 1000UL ? 1 : (uint32_t)toDeepSec * 1000UL - sinceOff);
+#if EW_APP_PEDOMETER
+    uint32_t drainIn = pedoBg ? pedoMsUntilDrain() : 0xFFFFFFFFu;
+    // Walking: the deep-sleep deadline waits (re-checked at every drain).
+    if (pedoBg && deepIn < drainIn && pedoHoldsOffDeepSleep()) deepIn = drainIn;
+#endif  // EW_APP_PEDOMETER
     uint32_t horizon = deepIn;
     uint32_t syncIn = wifiSvcNextWindowInMs();
     if (syncIn < horizon) horizon = syncIn;
+#if EW_APP_PEDOMETER
+    if (drainIn < horizon) horizon = drainIn;      // drain before the 32-sample FIFO wraps
+#endif  // EW_APP_PEDOMETER
     if (horizon < 50) horizon = 50;
 
     // Real light sleep would kill an active radio (softAP beacons / an open
@@ -669,6 +686,13 @@ static void enterScreenOff() {
       continue;
     }
     if (wake == WK_TIMER) {
+#if EW_APP_PEDOMETER
+      if (pedoBg) pedoDrainFifo();    // steps buffered since the last drain
+      if (pedoBg && pedoHoldsOffDeepSleep()) {
+        // walking: no deep sleep yet (it would stop the count); fall through
+        // to the WiFi window check below as on any other timer wake
+      } else
+#endif  // EW_APP_PEDOMETER
       if (toDeepSec > 0 && millis() - offStartMs >= (uint32_t)toDeepSec * 1000UL) {
         // Deep-sleep deadline. enterDeepSleep() does full shutdown; the
         // wake from there is a reboot.
@@ -706,6 +730,9 @@ static void enterScreenOff() {
         if (fifoOn) {                      // pre-trigger history, before the rate switch
           int16_t pre[32][3];
           int n = mmaFifoRead(pre, 32);
+#if EW_APP_PEDOMETER
+          if (pedoBg) n = pedoFifoMerge(pre, n);   // counted; history the drains took put back
+#endif  // EW_APP_PEDOMETER
           if (n >= 8) {                    // turn reference: the oldest ~100 ms
             int32_t sx = 0, sy = 0, sz = 0;
             for (int i = 0; i < 5; i++) { sx += pre[i][0]; sy += pre[i][1]; sz += pre[i][2]; }
@@ -858,6 +885,9 @@ static void enterScreenOff() {
     if (soakTraceId) { int16_t pre[32][3]; gestPre(pre, mmaFifoRead(pre, 32)); }
   }
 #endif  // EW_APP_WAKESOAK
+#if EW_APP_PEDOMETER
+  if (pedoBg && wake != WK_MOTION) pedoDrainFifo();   // steps since the last drain
+#endif  // EW_APP_PEDOMETER
   if (fifoOn) mmaFifoArm(false);           // awake: OUT regs must be live again
 #if EW_APP_WAKESOAK
   if (soakFifo) gestPostStart();           // the I/O task feeds ~1 s of post-wake motion
