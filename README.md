@@ -35,6 +35,7 @@ set instead: `custom_apps = doom books` in an `[env:...]` that
 | `books` | .txt library + reader (uploader in companions/books) |
 | `claudeface` | Claude Code face fed by the Mac bridge (companions/claudeface) |
 | `doom` | Doom |
+| `dvd` | bouncing "DVD loading" logo, corner hits (optional screensaver) |
 | `flypet` | virtual-fly pet (Mac brain in companions/flypet) |
 | `hidctl` | Notes editor + cursor fed over serial |
 | `homeassistant` | Home Assistant light toggle (WiFi/REST) |
