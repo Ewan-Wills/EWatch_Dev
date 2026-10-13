@@ -69,6 +69,9 @@
 #if EW_APP_WAKESOAK
 #include "wake_soak.h"
 #endif  // EW_APP_WAKESOAK
+#if EW_APP_DVD
+#include "dvd.h"
+#endif  // EW_APP_DVD
 #include "particles.h"
 #include "boids.h"
 #include "tunnel.h"
@@ -187,6 +190,9 @@ static const AuraEntry kTopApps[] = {
 #endif
   { "Particles", Icon::Sparkle,   aura::kYellow, Screen::Particles,   "TOYS"  },
   { "Flock",     Icon::Bird,      aura::kTeal,   Screen::Boids,       nullptr },
+#if EW_APP_DVD
+  { "DVD",       Icon::Play,      aura::kPurple, Screen::DVD,         nullptr },
+#endif  // EW_APP_DVD
   { "Settings",  Icon::Gear,      aura::kLine,   Screen::Settings,    "SYSTEM" },
   { "System",    Icon::Wrench,    aura::kLine,   Screen::SystemApps,  nullptr },
 };
@@ -391,6 +397,9 @@ View *viewFor(Screen s) {
 #endif  // EW_APP_WAKESOAK
     case Screen::Particles:       return &vParticles;
     case Screen::Boids:           return &vBoids;
+#if EW_APP_DVD
+    case Screen::DVD:             return dvdViewPtr();
+#endif  // EW_APP_DVD
     case Screen::TunnelRacer:     return &vTunnel;
     case Screen::Starfox:         return &vStarfox;
 #if EW_APP_PET

@@ -61,6 +61,7 @@ enum class Screen : uint8_t {
   PrintStream,      // module: user app: Creality K2 Plus camera + stats + control (WiFi)
   HomeAssistant,    // module: user app: toggle a Home Assistant light over WiFi/REST
   Stocks,           // module: user app: live stock tracker (PC pushes tickers via USB)
+  DVD,              // module (dvd): bouncing "DVD loading" logo, corner hits
   PowerOff
 };
 

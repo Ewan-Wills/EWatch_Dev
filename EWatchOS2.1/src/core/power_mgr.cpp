@@ -222,6 +222,9 @@ static bool screenBlocksSleep(Screen s) {
 #if EW_APP_DOOM
     case Screen::Doom:
 #endif  // EW_APP_DOOM
+#if EW_APP_DVD
+    case Screen::DVD:          // bouncing logo: people sit and watch it
+#endif  // EW_APP_DVD
     case Screen::TunnelRacer:
     case Screen::Starfox:
 #if EW_APP_RACER
