@@ -33,6 +33,7 @@ set instead: `custom_apps = doom books` in an `[env:...]` that
 |---|---|
 | `blecontrols` | ewatch.cloud control panel over BLE |
 | `books` | .txt library + reader (uploader in companions/books) |
+| `casino` | slots, blackjack, roulette, coin flip, dice in 3D (virtual chips only) |
 | `claudeface` | Claude Code face fed by the Mac bridge (companions/claudeface) |
 | `doom` | Doom |
 | `flypet` | virtual-fly pet (Mac brain in companions/flypet) |

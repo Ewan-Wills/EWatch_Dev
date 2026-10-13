@@ -94,6 +94,9 @@ View *racerViewPtr();   // games/racer_view.cpp
 #if EW_APP_DOOM
 View *doomViewPtr();    // games/doom_app.cpp
 #endif  // EW_APP_DOOM
+#if EW_APP_CASINO
+View *casinoViewPtr();  // modules/casino/casino_app.cpp
+#endif  // EW_APP_CASINO
 
 // ---------------------------------------------------------------------------
 // Launcher tables. Sections render as dim headers above their first row.
@@ -179,6 +182,9 @@ static const AuraEntry kTopApps[] = {
 #if EW_APP_RACER
   { "Racer",     Icon::Car,       aura::kOrange, Screen::Racer,       nullptr },
 #endif  // EW_APP_RACER
+#if EW_APP_CASINO
+  { "Casino",    Icon::Dice,      aura::kRed,    Screen::Casino,      nullptr },
+#endif  // EW_APP_CASINO
 #if EW_APP_PET
   { "Pet",       Icon::Paw,       aura::kPink,   Screen::Tamagotchi,  nullptr },
 #endif  // EW_APP_PET
@@ -406,6 +412,9 @@ View *viewFor(Screen s) {
 #if EW_APP_DOOM
     case Screen::Doom:            return doomViewPtr();
 #endif  // EW_APP_DOOM
+#if EW_APP_CASINO
+    case Screen::Casino:          return casinoViewPtr();
+#endif  // EW_APP_CASINO
 #if defined(EW_APP_SPOTIFY) && EW_APP_SPOTIFY && \
     defined(EWATCH_ENABLE_WIFI) && EWATCH_ENABLE_WIFI
     case Screen::Spotify:         return &vSpotify;

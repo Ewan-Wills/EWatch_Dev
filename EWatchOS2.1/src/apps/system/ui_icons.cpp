@@ -265,6 +265,16 @@ void drawIcon(Arduino_GFX *d, Icon ic, int16_t cx, int16_t cy, int16_t s,
       }
       break;
     }
+#if EW_APP_CASINO
+    case Icon::Dice: {                 // a die showing five, a little tilted
+      int16_t q = sc(s, 4, 12), pr = sc(s, 1, 12) + 1, o = sc(s, 2, 12);
+      d->fillRoundRect(cx - q, cy - q, q * 2, q * 2, sc(s, 2, 12), color);
+      d->fillCircle(cx, cy, pr, bg);
+      d->fillCircle(cx - o, cy - o, pr, bg); d->fillCircle(cx + o, cy - o, pr, bg);
+      d->fillCircle(cx - o, cy + o, pr, bg); d->fillCircle(cx + o, cy + o, pr, bg);
+      break;
+    }
+#endif  // EW_APP_CASINO
     case Icon::Bluetooth: {
       // Rune: spine + two closed arrowheads to the right, two open tails left.
       int16_t q = h / 2, x0 = cx - q / 2 - 1;

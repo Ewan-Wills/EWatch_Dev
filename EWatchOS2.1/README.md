@@ -35,6 +35,7 @@ compiled only when a build asks for them. The standard build has none.
 
 | Module | What |
 |---|---|
+| `casino` | 3D slots, blackjack, roulette, coin flip, dice for virtual chips (see its NOTES.md) |
 | `doom` | Doom raycaster (owns the I2C bus while running) |
 | `racer` | pseudo-3D OutRun-style racer (best run in NVS `racer`) |
 | `pet` | virtual pet (tamagotchi) |

@@ -20,6 +20,9 @@
 #if EW_APP_WRITE
 bool writeConsole(const char *line);    // modules/write/write_view.cpp
 #endif  // EW_APP_WRITE
+#if EW_APP_CASINO
+bool casinoConsole(const char *line);   // modules/casino/casino_app.cpp
+#endif  // EW_APP_CASINO
 #if EW_APP_MOTION
 #include "motion_engine.h"   // `motion ...` console commands
 #endif  // EW_APP_MOTION
@@ -376,6 +379,10 @@ static void handleLine(char *line) {
   } else if (writeConsole(line)) {
     // `write text`: the Write app's text (tests)
 #endif  // EW_APP_WRITE
+#if EW_APP_CASINO
+  } else if (casinoConsole(line)) {
+    // `casino seed|chips|state|play|reset` (tests)
+#endif  // EW_APP_CASINO
 #if EW_APP_MOTION
   } else if (motionConsole(line)) {
     // motion LM commands (modules/motion/motion_engine.cpp)
