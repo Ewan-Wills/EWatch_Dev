@@ -71,7 +71,7 @@ int reelStopUnder(float pos, int stops);         // stop index on the pay line
 // ------------------------------------------------------------------ roulette
 // Wheel angle and ball angle (world, radians) plus the ball's radius
 // (1 = rim track, 0 = pocket ring) and hop height while it settles.
-constexpr uint32_t kRouletteMs = 6200;
+constexpr uint32_t kRouletteMs = 4600;
 struct RoulettePath {
   float wheel0, wheelTurn;   // wheel angle: wheel0 + wheelTurn * ease
   float rel0, relTurn;       // ball angle relative to the wheel
