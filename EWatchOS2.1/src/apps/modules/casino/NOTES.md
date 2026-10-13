@@ -138,3 +138,14 @@ host-tested), `casino_gfx.{h,cpp}` (strip renderer, primitives, textures, camera
 OS hooks (all `#if EW_APP_CASINO` except the Screen id and the Icon enum value):
 `model.h` `Screen::Casino` (before PowerOff), `registry.cpp` (view pointer, launcher entry,
 `viewFor`), `ui_icons.{h,cpp}` (`Icon::Dice`), `ewlog.cpp` (`casino ...` console).
+
+## Hardware check (V2.0, 2026-10-13, App demos session)
+- Flashed `EW_APPS=casino` + cherry-picked ad6ea3a (240 MHz on USB; before it, snaps failed 4/4
+  and log lines were lost on every governor switch).
+- Plays on the watch: slots seed-38 win (chips=1290 as on the sim), roulette landed 23 (+10),
+  coin heads, dice roll. frame_ms=37-38 in slots (~26 fps).
+- `test/casino.ewt` fails at step 15 on hardware: the screen dims/sleeps after ~8-11 s idle
+  (Casino is not in power_mgr screenBlocksSleep), so later taps become wake taps and a stray
+  spin shows up (played=2). Fix: keep the screen awake while a game page is open (guarded).
+- `ewt record` of Casino is torn and ~1 fps: the GDMA strip push isn't fully mirrored into the
+  ewsim shadow (needs ewsimTapRows on every strip). Use ewsimrec or a camera for footage.
