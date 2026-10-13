@@ -96,3 +96,18 @@ NVS namespace `dvd`: `corners` (all-time corner hits, written on each corner),
 - Haptic pattern strength (255/90 ms, pause 70, 255/160 ms).
 - Tilt nudge direction (sign borrowed from Particles).
 - Battery cost of the DVD screensaver (240 MHz while it runs).
+
+## Hardware check (V2.0, AC276ECFC9BC, 2026-10-13, App demos session)
+- Flashed `EW_APPS=dvd` (66.8 % flash). Real fps from the app log: 30.0-31.6, busy 2.3-4.5 ms
+  per frame, 3.2-5.7 k px pushed per frame. Snap shows the logo clear of the rounded corners.
+- `test/dvd.ewt` ran steps 1-27 green in one run (enter, fps, bounces, tap HUD, double tap 2x,
+  long press 4x, chips, speed chip, snap, side button -> AppList), then lost the reply to the
+  second `goto DVD` (known USB console drop, see ewatch-test-harness.md). Another run missed
+  the first fps line right after enter (console silence after the 80 -> 240 MHz switch,
+  same doc). A failing control (`expect screen Doom` on DVD) failed as it should.
+- **Test gotcha:** hud/speed/tilt persist in NVS, so the test assumes the defaults it leaves
+  behind (hud on, 1x, tilt off). A run that fails midway, or manual taps, leave other values
+  and the next run fails at step 8/10. The simulator always boots with empty NVS. Reset by
+  hand (tap the speed chip to 1x, tap to show HUD) before re-running on hardware.
+- UNVERIFIED still: double-tap and long-press feel with a real finger, buzz strength,
+  screensaver battery cost.
