@@ -61,6 +61,7 @@ typedef struct {
   uint32_t lastStepT;
   uint32_t avgDt;         // walking rhythm: mean single-step interval, ms
   uint32_t lastT;         // previous sample time (gap detection)
+  uint32_t holeMs;        // stream time missing since the last peak (sensor gaps)
   uint8_t  started;
   // output + diagnostics
   uint32_t steps;         // total steps counted since sd_init
@@ -96,6 +97,14 @@ void sd_hist_push(sd_hist_t *h, const int16_t v[3]);
 // newest min(max, held + n) samples of history + fresh, oldest first, and
 // returns that count. Does not change h.
 int  sd_hist_merge(const sd_hist_t *h, int16_t (*io)[3], int n, int max);
+
+// Screen-off: n samples just drained from the FIFO at CPU time `now` (ms).
+// Writes their timestamps to out[], spread over the real time since the
+// last sample fed (*clock, updated), so intervals follow the CPU clock even
+// if the MMA's 50 Hz is a few % off. Never goes backwards. A span too long
+// for n samples (the FIFO overflowed) puts them at the end, 20 ms apart, and
+// the detector sees the hole.
+void sd_fifo_times(uint32_t *clock, uint32_t now, int n, uint32_t *out);
 
 #ifdef __cplusplus
 }

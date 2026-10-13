@@ -34,6 +34,8 @@ static void regRestart(sd_state_t *s, uint32_t t) {
 // A confirmed peak at time t: decide whether it is a step.
 static int onPeak(sd_state_t *s, uint32_t t) {
   s->peaks++;
+  uint32_t hole = s->holeMs;                // stream time lost since the last peak
+  s->holeMs = 0;
   if (s->walking) {
     uint32_t dt = t - s->lastStepT;
     if (dt < SD_MIN_INTERVAL_MS) {
@@ -42,7 +44,7 @@ static int onPeak(sd_state_t *s, uint32_t t) {
       if (++s->fastStrikes >= 3) { s->walking = 0; s->regN = 0; s->fastStrikes = 0; }
       return 0;
     }
-    if (dt > SD_MAX_INTERVAL_MS) {           // walk ended; this peak may start the next
+    if (dt - (hole < dt ? hole : dt) > SD_MAX_INTERVAL_MS) {   // walk ended; this peak may start the next
       s->walking = 0;
       regRestart(s, t);
       return 0;
@@ -66,6 +68,18 @@ static int onPeak(sd_state_t *s, uint32_t t) {
   // Regulation: a run of evenly spaced peaks has to build up first.
   if (s->regN == 0) { regRestart(s, t); return 0; }
   uint32_t dt = t - s->regLastT;
+  if (hole) {
+    // Can't judge the rhythm across a hole: keep the run, take this peak as
+    // its new end, and compare the next interval with the last good one.
+    if (dt - (hole < dt ? hole : dt) > SD_MAX_INTERVAL_MS) { regRestart(s, t); return 0; }
+    uint32_t prev = s->regN >= 2 ? s->regLastT - s->regPrevT : 0;
+    s->regN++;
+    s->regLastT = t;
+    s->regPrevT = prev ? t - prev : t;
+    if (s->regN < SD_REG_STEPS) return 0;
+    dt = prev ? prev : SD_MIN_INTERVAL_MS;      // rhythm seed for the walk
+    goto confirmed;
+  }
   if (dt < SD_MIN_INTERVAL_MS) {
     // Too fast for walking: the run is not a walk. Start over from here.
     s->rejFast++;
@@ -88,6 +102,7 @@ static int onPeak(sd_state_t *s, uint32_t t) {
   s->regN++;
   s->regPrevT = s->regLastT;
   s->regLastT = t;
+confirmed:
   if (s->regN >= SD_REG_STEPS) {
     int n = s->regN;
     s->walking = 1;
@@ -106,7 +121,22 @@ int sd_feed(sd_state_t *s, int16_t ax, int16_t ay, int16_t az, uint32_t t) {
   int32_t x = ax, y = ay, z = az;
   int32_t m = (int32_t)sd_isqrt((uint32_t)(x * x + y * y + z * z));
 
-  if (s->started && (uint32_t)(t - s->lastT) > 200u) sd_gap(s);   // hole in the stream
+  if (s->started && (uint32_t)(t - s->lastT) > 200u) {           // hole in the stream
+    // Missing time is not the walker's: don't let it end the walk. A short
+    // hole (a late FIFO drain) keeps the filters as they are; restarting the
+    // baseline there cost the next peak too. A long one restarts them.
+    uint32_t gap = t - s->lastT;
+    if (gap <= 1000u) {
+      s->holeMs += gap - 20u;
+    } else {
+      // Long hole: unknown what happened in it. Separate bursts must not
+      // chain into a walk across it (the real soak bursts did).
+      sd_gap(s);
+      s->walking = 0;
+      s->regN = 0;
+      s->holeMs = 0;
+    }
+  }
   s->lastT = t;
   if (!s->started) {
     s->started = 1;
@@ -116,7 +146,7 @@ int sd_feed(sd_state_t *s, int16_t ax, int16_t ay, int16_t az, uint32_t t) {
   }
 
   // walk timed out with no new peak: back to regulation
-  if (s->walking && (uint32_t)(t - s->lastStepT) > SD_MAX_INTERVAL_MS) {
+  if (s->walking && (uint32_t)(t - s->lastStepT) - s->holeMs > SD_MAX_INTERVAL_MS) {
     s->walking = 0;
     s->regN = 0;
   }
@@ -187,4 +217,19 @@ int sd_hist_merge(const sd_hist_t *h, int16_t (*io)[3], int n, int max) {
     io[i - from][0] = tmp[i][0]; io[i - from][1] = tmp[i][1]; io[i - from][2] = tmp[i][2];
   }
   return k - from;
+}
+
+// ---------------------------------------------------------------- FIFO clock
+void sd_fifo_times(uint32_t *clock, uint32_t now, int n, uint32_t *out) {
+  if (n <= 0) return;
+  uint32_t span = now - *clock;
+  uint32_t step = span / (uint32_t)n;
+  uint32_t base = *clock;
+  if (step < 16 || step > 24) {
+    step = 20;
+    uint32_t b = now - (uint32_t)n * 20u;
+    if ((int32_t)(b - *clock) > 0) base = b;
+  }
+  for (int i = 0; i < n; i++) out[i] = base + (uint32_t)(i + 1) * step;
+  *clock = out[n - 1];
 }

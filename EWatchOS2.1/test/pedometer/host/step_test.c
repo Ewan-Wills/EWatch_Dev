@@ -4,8 +4,10 @@
 //     must land within +-TOL %; neg = must count 0; info = reported only)
 //   * Ewan's real wrist recordings from the wake soak (companions/wakesoak/
 //     soak_logs/wakegest-*.csv): 1-3 s bursts around 69 screen-off motion
-//     triggers (walking, typing, reaching, glances). None is a 7-step walk on
-//     its own, so the detector must count 0 on every one.
+//     triggers (walking, typing, reaching, glances; 72 traces in the 3 files).
+//     None is a 7-step walk on its own, so the detector must count 0 on all.
+//   * every walk and negative again through the screen-off FIFO path
+//     (sd_fifo_times, sensor clock -6/0/+6 %, overflowing late drains)
 //   * a unit check of the FIFO history merge (sd_hist_merge).
 // Exit 0 only if everything passes.
 //
@@ -44,6 +46,41 @@ static uint32_t run(const Row *r, int n, sd_state_t *s) {
   sd_init(s);
   if (gDead) return 0;
   for (int i = 0; i < n; i++) sd_feed(s, r[i].x, r[i].y, r[i].z, r[i].t);
+  return s->steps;
+}
+
+// Screen-off path: the same samples as the MMA8451 would buffer them. The
+// sensor runs at 50 Hz * (1 + odrErr) on its own oscillator; its 32-sample
+// circular FIFO is drained every ~480 ms (+0..30 ms jitter, and every 25th
+// drain 400 ms late, so the FIFO overflows and loses samples); timestamps
+// come from sd_fifo_times(), exactly as pedometer.cpp does it.
+static uint32_t gDrainsLate = 0, gLost = 0;
+static uint32_t runFifo(const Row *r, int n, double odrErr, sd_state_t *s) {
+  sd_init(s);
+  if (gDead) return 0;
+  double period = 20.0 / (1.0 + odrErr);          // ms between sensor samples
+  uint32_t lcg = 12345;
+  double drainAt = 480.0;
+  int next = 0;                                   // next sensor sample to fall due
+  uint32_t clock = 0; int fresh = 1; int k = 0;
+  while (next < n) {
+    int avail = 0;
+    while (next + avail < n && (next + avail) * period <= drainAt) avail++;
+    int take = avail > 32 ? 32 : avail;           // circular FIFO keeps the newest 32
+    gLost += (uint32_t)(avail - take);
+    int first = next + (avail - take);
+    uint32_t now = (uint32_t)drainAt;
+    if (take > 0) {
+      uint32_t ts[32];
+      if (fresh) { clock = now - (uint32_t)take * 20u; fresh = 0; }
+      sd_fifo_times(&clock, now, take, ts);
+      for (int i = 0; i < take; i++) sd_feed(s, r[first + i].x, r[first + i].y, r[first + i].z, ts[i]);
+    }
+    next += avail;
+    lcg = lcg * 1103515245u + 12345u;
+    drainAt += 480 + (lcg >> 16) % 31;
+    if (++k % 25 == 0 && !getenv("NOLATE")) { drainAt += 400; gDrainsLate++; }
+  }
   return s->steps;
 }
 
@@ -148,8 +185,9 @@ int main(int argc, char **argv) {
   if (!mf) { fprintf(stderr, "no manifest at %s (run gen_traces.py)\n", path); return 2; }
   char line[512];
   fgets(line, sizeof line, mf);
-  int fails = 0, walks = 0, negs = 0;
-  uint32_t walkTruth = 0, walkGot = 0;
+  int fails = 0, walks = 0, negs = 0, fifoRuns = 0;
+  uint32_t walkTruth = 0, walkGot = 0, fifoWalkTruth = 0, fifoWalkGot = 0;
+  double fifoWorst = 0, fifoWorstHi = 0;
   printf("%-24s %-5s %6s %6s %7s %6s %5s  %s\n", "trace", "kind", "truth", "count", "err", "peaks", "walks", "verdict");
   while (fgets(line, sizeof line, mf)) {
     char name[128], kind[16]; int truth;
@@ -160,7 +198,6 @@ int main(int argc, char **argv) {
     if (n <= 0) { printf("%-24s missing\n", name); fails++; continue; }
     sd_state_t s;
     uint32_t got = run(r, n, &s);
-    free(r);
     const char *verdict;
     char err[16] = "";
     if (!strcmp(kind, "walk")) {
@@ -179,8 +216,36 @@ int main(int argc, char **argv) {
       verdict = "info";
     }
     printf("%-24s %-5s %6d %6u %7s %6u %5u  %s\n", name, kind, truth, got, err, s.peaks, s.walks, verdict);
+
+    // the same trace through the screen-off FIFO path, sensor clock -6 %, 0, +6 %
+    if (strcmp(kind, "info")) {
+      static const double kOdr[3] = { -0.06, 0.0, 0.06 };
+      for (int o = 0; o < 3; o++) {
+        sd_state_t f;
+        uint32_t g2 = runFifo(r, n, kOdr[o], &f);
+        int ok2;
+        if (!strcmp(kind, "walk")) {
+          double e2 = truth ? 100.0 * ((double)g2 - truth) / truth : 0;
+          ok2 = e2 <= gTol && e2 >= -gTol;
+          fifoWalkTruth += truth; fifoWalkGot += g2;
+          if (e2 < fifoWorst) fifoWorst = e2;
+          if (e2 > fifoWorstHi) fifoWorstHi = e2;
+        } else {
+          ok2 = g2 == 0;
+        }
+        fifoRuns++;
+        if (!ok2) {
+          fails++;
+          printf("  %-22s fifo odr %+3.0f%%: %u steps (truth %d)  FAIL\n", name, kOdr[o] * 100, g2, truth);
+        }
+      }
+    }
+    free(r);
   }
   fclose(mf);
+  printf("%-24s %-5s %d runs (every walk + negative at sensor clock -6/0/+6 %%, 480 ms drains, %u late drains, %u samples lost to overflow): walks %u/%u (%+.2f%%, worst %+.1f%% .. %+.1f%%)\n",
+         "fifo_screen_off_replay", "path", fifoRuns, gDrainsLate, gLost, fifoWalkGot, fifoWalkTruth,
+         fifoWalkTruth ? 100.0 * ((double)fifoWalkGot - fifoWalkTruth) / fifoWalkTruth : 0.0, fifoWorst, fifoWorstHi);
 
   // real wrist bursts
   int traces = 0, worstId = -1; uint32_t sSteps = 0, sPeaks = 0, worst = 0;
