@@ -29,9 +29,11 @@ bool displayBegin() {
   bus = ewsimMakeBus(PIN_DISP_DC, PIN_DISP_CS, PIN_DISP_SCK, PIN_DISP_MOSI,
                      PIN_DISP_MISO, FSPI);
 
-  // 240x280 IPS, col offset 0, row offset 20 (matches the FPC panel).
+  // 240x280 IPS, col offset 0, row offset 20 (matches the FPC panel). The
+  // panel sits in the middle of the controller's 320 rows, so the far-side
+  // offset is 20 too (rotations 1-3 use it).
   gfx = new Arduino_ST7789(bus, PIN_DISP_RST, /*rotation=*/0, /*IPS=*/true,
-                           240, 280, 0, 20);
+                           240, 280, 0, 20, 0, 20);
 
   if (!gfx->begin(60000000)) {
     Serial.println("Display: gfx->begin() FAILED");
@@ -95,6 +97,28 @@ void panelSleepIn() {
 
 static Arduino_Canvas *gFrameCanvas = nullptr;
 Arduino_DataBus *displayBus() { return bus; }
+
+static volatile uint8_t sRotation = 0;
+
+void displaySetRotation(uint8_t r) {
+  r &= 3;
+  if (!gfx || r == sRotation) return;
+  gfx->setRotation(r);
+  sRotation = r;
+  EWLOGI("DISP", "rotation=%u %dx%d", (unsigned)r, gfx->width(), gfx->height());
+}
+
+uint8_t displayRotation() { return sRotation; }
+
+void displayMapTouch(uint16_t &x, uint16_t &y) {
+  uint16_t px = x, py = y;                       // portrait panel: 0..239, 0..279
+  switch (sRotation) {
+    case 1: x = py;       y = 239 - px; break;   // 90 CW: origin at the panel's top right
+    case 2: x = 239 - px; y = 279 - py; break;
+    case 3: x = 279 - py; y = px;       break;   // 90 CCW: origin at the panel's bottom left
+    default: break;
+  }
+}
 
 Arduino_Canvas *frameCanvas() {
   if (gFrameCanvas) return gFrameCanvas;

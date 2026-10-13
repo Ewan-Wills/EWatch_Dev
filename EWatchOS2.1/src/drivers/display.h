@@ -37,6 +37,16 @@ void             panelDispOn();
 void             panelSleepIn();
 
 Arduino_Canvas  *frameCanvas();
+
+// Panel rotation, for a view that draws landscape (Stocks with EW_STOCKS_ROT).
+// Arduino_GFX numbering: 0 = portrait (normal), 1 = 90 deg clockwise,
+// 3 = 90 deg counter-clockwise. The view sets it on enter and puts 0 back on
+// exit; everything else in the OS stays 240x280 portrait. While it's not 0 the
+// controller hands views touch coordinates in the rotated frame
+// (displayMapTouch) and rotates swipe directions to match.
+void             displaySetRotation(uint8_t r);
+uint8_t          displayRotation();
+void             displayMapTouch(uint16_t &x, uint16_t &y);   // panel -> rotated frame
 // The panel's data bus, for views that stream pixel rows straight to the
 // panel (startWrite + writeAddrWindow + writePixels) instead of a canvas flush.
 Arduino_DataBus *displayBus();

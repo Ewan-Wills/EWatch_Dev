@@ -97,6 +97,7 @@ public:
     streaming = false; Arduino_ESP32SPI::writeCommandBytes(d, n);
   }
   void writeC8D8(uint8_t c, uint8_t d) override {
+    if (c == 0x36) madctl = d;           // MADCTL: rotation (landscape views)
     streaming = false; Arduino_ESP32SPI::writeC8D8(c, d);
   }
   void writeC8D16(uint8_t c, uint16_t d) override {
@@ -148,6 +149,18 @@ private:
   uint16_t cx = 0, cy = 0;
   bool streaming = false, half = false;
   uint8_t hi = 0;
+  uint8_t madctl = 0;                    // MY 0x80, MX 0x40, MV 0x20 (0 = portrait)
+
+  // Address (cx, cy) -> panel RAM (col 0..239, row 0..319), per the ST7789
+  // MADCTL rules: MV exchanges the axes, MX/MY mirror columns/rows. So the
+  // shadow stays a picture of the physical portrait panel in any rotation.
+  inline void store(uint32_t ax, uint32_t ay, uint16_t p) {
+    uint32_t col, row;
+    if (madctl & 0x20) { row = (madctl & 0x80) ? 319 - ax : ax; col = (madctl & 0x40) ? 239 - ay : ay; }
+    else               { col = (madctl & 0x40) ? 239 - ax : ax; row = (madctl & 0x80) ? 319 - ay : ay; }
+    int sy = (int)row - kRowOff;
+    if (sShadow && col < (uint32_t)kW && sy >= 0 && sy < kH) sShadow[sy * kW + col] = p;
+  }
 
   inline void advance(uint32_t n) {
     cx += n;
@@ -156,6 +169,7 @@ private:
   inline void push(uint16_t p) {
     if (sTapPaused) { advance(1); return; }
     sPxCount++;
+    if (madctl & 0xE0) { if (cx < 320 && cy < 320) store(cx, cy, p); advance(1); return; }
     int sy = (int)cy - kRowOff;
     if (sShadow && cx < kW && sy >= 0 && sy < kH) sShadow[sy * kW + cx] = p;
     advance(1);
@@ -163,6 +177,11 @@ private:
   // Row-run fast paths: fill/copy up to the end of the current window row.
   void pushRepeat(uint16_t p, uint32_t len) {
     if (sTapPaused) { while (len) { uint32_t run = (uint32_t)(x1 - cx + 1); if (run > len) run = len; len -= run; advance(run); } return; }
+    if (madctl & 0xE0) {                 // rotated: pixel by pixel
+      sPxCount += len; sLastBusUs = esp_timer_get_time();
+      while (len--) { if (cx < 320 && cy < 320) store(cx, cy, p); advance(1); }
+      return;
+    }
     sPxCount += len;
     sLastBusUs = esp_timer_get_time();
     while (len) {
@@ -181,6 +200,11 @@ private:
   }
   void pushPixels(const uint16_t *d, uint32_t len) {
     if (sTapPaused) { while (len) { uint32_t run = (uint32_t)(x1 - cx + 1); if (run > len) run = len; len -= run; advance(run); } return; }
+    if (madctl & 0xE0) {                 // rotated: pixel by pixel
+      sPxCount += len; sLastBusUs = esp_timer_get_time();
+      while (len--) { if (cx < 320 && cy < 320) store(cx, cy, *d); d++; advance(1); }
+      return;
+    }
     sPxCount += len;
     sLastBusUs = esp_timer_get_time();
     while (len) {

@@ -411,6 +411,7 @@ static void taskIO(void *) {
 #if EW_APP_MOUSE
     mouseTouch(live, hx, hy);            // BLE mouse left button (btmouse)
 #endif  // EW_APP_MOUSE
+    if (live) displayMapTouch(hx, hy);   // landscape view: its own frame
 
     if (live && !fingerDown) {
       fingerDown = true;
@@ -448,6 +449,20 @@ static void taskIO(void *) {
       }
       if (simG != Gesture::None || touchpad.available()) {
         Gesture g = (Gesture)touchpad.data.gestureID;
+        // Landscape view: the chip reports swipes in the portrait panel frame.
+        if (displayRotation() == 1 || displayRotation() == 3) {
+          bool ccw = displayRotation() == 3;
+          switch (g) {
+            case Gesture::SwipeUp:    g = ccw ? Gesture::SwipeRight : Gesture::SwipeLeft;  break;
+            case Gesture::SwipeDown:  g = ccw ? Gesture::SwipeLeft  : Gesture::SwipeRight; break;
+            case Gesture::SwipeLeft:  g = ccw ? Gesture::SwipeUp    : Gesture::SwipeDown;  break;
+            case Gesture::SwipeRight: g = ccw ? Gesture::SwipeDown  : Gesture::SwipeUp;    break;
+            default: break;
+          }
+          uint16_t gx = touchpad.data.x, gy = touchpad.data.y;
+          displayMapTouch(gx, gy);
+          touchpad.data.x = gx; touchpad.data.y = gy;
+        }
         if (g != Gesture::None) {
           // Dedup: in continuous-report mode the chip can fire multiple
           // ISRs for one physical swipe. Suppress repeats within 400 ms.
