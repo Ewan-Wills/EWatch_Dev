@@ -29,6 +29,7 @@
 #include "model.h"     // model + ModelLock
 #include "ewlog.h"     // ewlogConsolePause
 #include "ui_style.h"  // aura palette + helpers
+#include "safe_canvas.h"
 
 #include "FreeSansBold24pt7b.h"
 #include "FreeSansBold12pt7b.h"
@@ -138,13 +139,53 @@ static void ensureStoreAndTask() {
 // ---------------------------------------------------------------------------
 // Layout + colours
 // ---------------------------------------------------------------------------
+// EW_STOCKS_ROT (build flag): 0 = portrait (default), 3 = landscape turned
+// 90 deg counter-clockwise (USB port up), 1 = landscape 90 deg clockwise.
+// Landscape draws 280x240 into its own canvas and turns the panel only while
+// Stocks is open (display.h displaySetRotation); the rest of the OS stays
+// portrait. e.g. PLATFORMIO_BUILD_FLAGS=-DEW_STOCKS_ROT=3 EW_APPS=stocks ewt flash
+#ifndef EW_STOCKS_ROT
+#define EW_STOCKS_ROT 0
+#endif
+#if EW_STOCKS_ROT == 1 || EW_STOCKS_ROT == 3
+#define STOCKS_LANDSCAPE 1
+static const int16_t W = 280, H = 240;
+static const int16_t BADGE_Y = 8, PRICE_Y = 64, ROW_Y = 72;   // header rows
+static const int16_t HDR_H  = 114;             // header band rows [0, HDR_H)
+static const int16_t CHIP_Y = 92, CHIP_H = 18;
+static const int16_t CHIP_X0 = 4, CHIP_STEP = 46, CHIP_W = 42;
+static const int16_t CH_X = 6, CH_W = 268;     // plot columns
+static const int16_t CH_Y = 120, CH_H = 78;    // plot rows [CH_Y, CH_Y + CH_H)
+static const int16_t DOT_Y = 228, AUTO_DY = 8;
+static const int16_t WAIT_Y = -24;             // "Waiting for data" block shift
+#else
+#define STOCKS_LANDSCAPE 0
 static const int16_t W = 240, H = 280;
+static const int16_t BADGE_Y = 11, PRICE_Y = 76, ROW_Y = 87;
 static const int16_t HDR_H  = 124;             // header band rows [0, HDR_H)
 static const int16_t CHIP_Y = 104, CHIP_H = 18;
+static const int16_t CHIP_X0 = 4, CHIP_STEP = 39, CHIP_W = 36;
 static const int16_t CH_X = 6, CH_W = 228;     // plot columns
 static const int16_t CH_Y = 132, CH_H = 92;    // plot rows [CH_Y, CH_Y + CH_H)
+static const int16_t DOT_Y = 258, AUTO_DY = 10;
+static const int16_t WAIT_Y = 0;
+#endif
 static const int16_t AX_Y = CH_Y + CH_H + 2;   // time-axis line
-static const int16_t DOT_Y = 258;
+
+// The canvas Stocks draws into: the shared 240x280 frame canvas, or (landscape)
+// a 280x240 one of its own (PSRAM, allocated on first use, kept).
+static Arduino_Canvas *stocksCanvas() {
+#if STOCKS_LANDSCAPE
+  static Arduino_Canvas *cv = nullptr;
+  if (!cv && gfx) {
+    cv = new SafeCanvas(W, H, gfx, 0, 0);
+    if (!cv->begin(GFX_SKIP_OUTPUT_BEGIN)) { delete cv; cv = nullptr; }
+  }
+  return cv;
+#else
+  return frameCanvas();
+#endif
+}
 
 static const uint16_t C_UP     = aura::kGreen;
 static const uint16_t C_DOWN   = aura::kRed;
@@ -292,12 +333,18 @@ void StocksView::onEnter() {
   fingerDown_ = false;
   s_pendStep = s_pendZoom = 0; s_pendRes = -1; s_pendAuto = false;
   autoMs_ = millis();
+#if STOCKS_LANDSCAPE
+  displaySetRotation(EW_STOCKS_ROT);
+#endif
   if (gfx) gfx->fillScreen(aura::kBg);
 }
 
 void StocksView::onExit() {
   g_viewActive = false;
   frameMs_ = 0;
+#if STOCKS_LANDSCAPE
+  displaySetRotation(0);           // the next screen draws portrait
+#endif
   ewlogConsolePause(false);
 }
 
@@ -329,7 +376,7 @@ void StocksView::onEvent(const Event &e) {
     if (!tap) return;
     if (auraTappedBack(downX_, downY_)) { switchTo(Screen::AppList); return; }
     if (downY_ >= CHIP_Y - 4 && downY_ < CHIP_Y + CHIP_H + 4) {
-      int i = (downX_ - 4) / 39;
+      int i = (downX_ - CHIP_X0) / CHIP_STEP;
       if (i >= 0 && i < kNumRes) s_pendRes = (int8_t)i;
     } else if (downY_ >= HDR_H) {
       step(downX_ < W / 2 ? -1 : +1);
@@ -380,15 +427,15 @@ static void drawWaiting(Arduino_Canvas *cv) {
   uint16_t *fb = cv->getFramebuffer();
   fillRows(fb, 0, H, aura::kBg);
   auraBackChevron(cv, aura::kTextDim);
-  auraFontCentered(cv, &FreeSansBold12pt7b, W / 2, 96, "STOCKS", aura::kText);
-  auraFontCentered(cv, &FreeSans12pt7b, W / 2, 150, "Waiting for data", aura::kTextDim);
-  auraTextCentered(cv, W / 2, 176, "run companions/stocks/", 1, aura::kTextDim);
-  auraTextCentered(cv, W / 2, 188, "stocks_feed.py on the Mac", 1, aura::kTextDim);
+  auraFontCentered(cv, &FreeSansBold12pt7b, W / 2, 96 + WAIT_Y, "STOCKS", aura::kText);
+  auraFontCentered(cv, &FreeSans12pt7b, W / 2, 150 + WAIT_Y, "Waiting for data", aura::kTextDim);
+  auraTextCentered(cv, W / 2, 176 + WAIT_Y, "run companions/stocks/", 1, aura::kTextDim);
+  auraTextCentered(cv, W / 2, 188 + WAIT_Y, "stocks_feed.py on the Mac", 1, aura::kTextDim);
 }
 
 void StocksView::render() {
   if (!gfx) return;
-  Arduino_Canvas *cv = frameCanvas();
+  Arduino_Canvas *cv = stocksCanvas();
   if (!cv || !cv->getFramebuffer() || !ensureStore()) {
     gfx->fillScreen(aura::kBg);
     gfx->setTextColor(aura::kText);
@@ -573,7 +620,7 @@ void StocksView::render() {
     fillRows(fb, 0, HDR_H, aura::kBg);
     auraBackChevron(cv, aura::kTextDim);
     // ticker badge + name
-    int16_t bx = 38, by = 11, bw = auraFontWidth(cv, &FreeSansBold12pt7b, T.sym) + 14, bh = 24;
+    int16_t bx = 38, by = BADGE_Y, bw = auraFontWidth(cv, &FreeSansBold12pt7b, T.sym) + 14, bh = 24;
     cv->fillRoundRect(bx, by, bw, bh, 9, T.accent);
     textAt(cv, &FreeSansBold12pt7b, bx + 7, by + 18, T.sym, aura::kBg);
     int16_t nx = bx + bw + 8;
@@ -592,11 +639,11 @@ void StocksView::render() {
     }
     // price (flashes green/red on a change)
     const GFXfont *pf = &FreeSansBold24pt7b;
-    if (auraFontWidth(cv, pf, ptxt) > 226) formatPrice(price, T.dec, 0, ptxt, sizeof(ptxt));
-    if (auraFontWidth(cv, pf, ptxt) > 226) pf = &FreeSansBold12pt7b;
+    if (auraFontWidth(cv, pf, ptxt) > W - 14) formatPrice(price, T.dec, 0, ptxt, sizeof(ptxt));
+    if (auraFontWidth(cv, pf, ptxt) > W - 14) pf = &FreeSansBold12pt7b;
     uint16_t pc = aura::kText;
     if (flashT < 1.f) pc = blend(aura::kText, flashUp_ ? C_UP : C_DOWN, (uint8_t)(255 * flashT));
-    auraFontCentered(cv, pf, W / 2, 76, ptxt, pc);
+    auraFontCentered(cv, pf, W / 2, PRICE_Y, ptxt, pc);
     // status pill (right) and change over the window (left)
     const char *lab = nullptr; uint16_t sc = aura::kTextDim; bool dot = false;
     if (T.status == ST_TEST)            { lab = "TEST DATA"; sc = C_TEST; dot = true; }   // always marked
@@ -607,9 +654,9 @@ void StocksView::render() {
     else if (T.status == ST_DELAYED)    { lab = "DELAYED";   sc = aura::kOrange; }
     else if (T.status == ST_CLOSED)     { lab = "CLOSED";    sc = aura::kTextDim; }
     int16_t pillX = W - 10;
-    if (lab) pillX = statusPill(cv, W - 10, 87, lab, sc, dot && S.live, pulse);
+    if (lab) pillX = statusPill(cv, W - 10, ROW_Y, lab, sc, dot && S.live, pulse);
     if (havePct) {
-      int16_t x = 14, ty = 87;
+      int16_t x = 14, ty = ROW_Y;
       if (up) cv->fillTriangle(x, ty + 11, x + 12, ty + 11, x + 6, ty + 1, lineC);
       else    cv->fillTriangle(x, ty + 1, x + 12, ty + 1, x + 6, ty + 11, lineC);
       textAt(cv, &FreeSansBold12pt7b, x + 17, ty + 13, pctTxt, lineC);
@@ -621,7 +668,7 @@ void StocksView::render() {
     }
     // zoom chips
     for (int i = 0; i < kNumRes; i++) {
-      int16_t x = 4 + i * 39, cw = 36;
+      int16_t x = CHIP_X0 + i * CHIP_STEP, cw = CHIP_W;
       bool act = i == res, req = i == res_ && res_ != res;
       uint16_t fill = act ? T.accent : aura::kCard;
       uint16_t tc = act ? aura::kBg : (S.nonEmpty[i] ? aura::kText : aura::kLine);
@@ -769,8 +816,8 @@ void StocksView::render() {
         float f = (float)(ms - autoMs_) / (autoSecs_ * 1000.f);
         if (f > 1) f = 1;
         int x0 = W / 2 - 40;
-        cv->drawFastHLine(x0, DOT_Y + 10, 80, aura::kCard);
-        cv->drawFastHLine(x0, DOT_Y + 10, (int)(80 * f), T.accent);
+        cv->drawFastHLine(x0, DOT_Y + AUTO_DY, 80, aura::kCard);
+        cv->drawFastHLine(x0, DOT_Y + AUTO_DY, (int)(80 * f), T.accent);
       }
     }
     pushRows(cv, HDR_H, H);
