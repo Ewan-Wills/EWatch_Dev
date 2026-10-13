@@ -1,0 +1,185 @@
+# module test: build with EW_APPS=pedometer
+# Steps (pedometer): a 30-step tilt walk counts 30; a shake and wrist glances add
+# nothing; the goal buzz fires; NVS save/reload round trip; pages; back.
+#   sim:   cd tools/ewsim_host && EW_APPS=pedometer ./ewsimrec ../../EWatchOS2.1 --snap /tmp/p ../../EWatchOS2.1/test/pedometer.ewt
+#   watch: ewt run test/pedometer.ewt   (WARNING: zeroes TODAY's real count; goal back to 8000 at the end)
+# ewt/ewsim `tilt` overrides the accelerometer in the I/O task, so the detector
+# sees exactly these values (a square wave: |a| 1.35 g / 0.78 g, ~480 ms a step).
+raw keepcon 1
+raw pedo reset
+raw pedo goal 8000
+goto Pedometer
+expect screen Pedometer
+wait 800
+tilt 0.10 -0.20 -1.35
+wait 140
+tilt 0.00 -0.10 -0.78
+wait 220
+tilt 0.10 -0.20 -1.35
+wait 140
+tilt 0.00 -0.10 -0.78
+wait 220
+tilt 0.10 -0.20 -1.35
+wait 140
+tilt 0.00 -0.10 -0.78
+wait 220
+tilt 0.10 -0.20 -1.35
+wait 140
+tilt 0.00 -0.10 -0.78
+wait 220
+tilt 0.10 -0.20 -1.35
+wait 140
+tilt 0.00 -0.10 -0.78
+wait 220
+tilt 0.10 -0.20 -1.35
+wait 140
+tilt 0.00 -0.10 -0.78
+wait 220
+tilt 0.10 -0.20 -1.35
+wait 140
+tilt 0.00 -0.10 -0.78
+wait 220
+tilt 0.10 -0.20 -1.35
+wait 140
+tilt 0.00 -0.10 -0.78
+wait 220
+tilt 0.10 -0.20 -1.35
+wait 140
+tilt 0.00 -0.10 -0.78
+wait 220
+tilt 0.10 -0.20 -1.35
+wait 140
+tilt 0.00 -0.10 -0.78
+wait 220
+tilt 0.10 -0.20 -1.35
+wait 140
+tilt 0.00 -0.10 -0.78
+wait 220
+tilt 0.10 -0.20 -1.35
+wait 140
+tilt 0.00 -0.10 -0.78
+wait 220
+tilt 0.10 -0.20 -1.35
+wait 140
+tilt 0.00 -0.10 -0.78
+wait 220
+tilt 0.10 -0.20 -1.35
+wait 140
+tilt 0.00 -0.10 -0.78
+wait 220
+tilt 0.10 -0.20 -1.35
+wait 140
+tilt 0.00 -0.10 -0.78
+wait 220
+tilt 0.10 -0.20 -1.35
+wait 140
+tilt 0.00 -0.10 -0.78
+wait 220
+tilt 0.10 -0.20 -1.35
+wait 140
+tilt 0.00 -0.10 -0.78
+wait 220
+tilt 0.10 -0.20 -1.35
+wait 140
+tilt 0.00 -0.10 -0.78
+wait 220
+tilt 0.10 -0.20 -1.35
+wait 140
+tilt 0.00 -0.10 -0.78
+wait 220
+tilt 0.10 -0.20 -1.35
+wait 140
+tilt 0.00 -0.10 -0.78
+wait 220
+tilt 0.10 -0.20 -1.35
+wait 140
+tilt 0.00 -0.10 -0.78
+wait 220
+tilt 0.10 -0.20 -1.35
+wait 140
+tilt 0.00 -0.10 -0.78
+wait 220
+tilt 0.10 -0.20 -1.35
+wait 140
+tilt 0.00 -0.10 -0.78
+wait 220
+tilt 0.10 -0.20 -1.35
+wait 140
+tilt 0.00 -0.10 -0.78
+wait 220
+tilt 0.10 -0.20 -1.35
+wait 140
+tilt 0.00 -0.10 -0.78
+wait 220
+tilt 0.10 -0.20 -1.35
+wait 140
+tilt 0.00 -0.10 -0.78
+wait 220
+tilt 0.10 -0.20 -1.35
+wait 140
+tilt 0.00 -0.10 -0.78
+wait 220
+tilt 0.10 -0.20 -1.35
+wait 140
+tilt 0.00 -0.10 -0.78
+wait 220
+tilt 0.10 -0.20 -1.35
+wait 140
+tilt 0.00 -0.10 -0.78
+wait 220
+tilt 0.10 -0.20 -1.35
+wait 140
+tilt 0.00 -0.10 -0.78
+wait 220
+tilt off
+wait 2500
+raw pedo
+expect log PEDO.today=30.goal=8000
+# negatives: a shake, then three raise-to-look glances, must add nothing
+shake 800
+wait 1500
+tilt 0 -0.90 -0.25
+wait 1500
+tilt off
+wait 1500
+tilt 0 -0.90 -0.25
+wait 1500
+tilt off
+wait 1500
+tilt 0 -0.90 -0.25
+wait 1500
+tilt off
+wait 1500
+raw pedo
+expect log PEDO.today=30.goal
+# goal: 30 + 470 = 500 = the goal -> one buzz, logged once
+raw pedo goal 500
+raw pedo add 470
+expect log goal=500.reached 2000
+raw pedo
+expect log PEDO.today=500.*goal_hit=1
+# NVS round trip: saved 500, add 5 unsaved, reload -> 500 again
+raw pedo save
+raw pedo add 5
+raw pedo reload
+expect log PEDO.today=500.goal=500
+# pages: week, goal (+500 button), back round to today
+swipe u
+wait 400
+expect screen Pedometer
+swipe u
+wait 400
+tap 174 151
+wait 400
+raw pedo
+expect log goal=1000
+swipe d
+wait 300
+swipe d
+wait 300
+snap today
+raw pedo goal 8000
+btn short
+wait 600
+expect screen AppList
+expect noerr
