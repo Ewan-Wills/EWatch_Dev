@@ -1,0 +1,103 @@
+# module test: build with EW_APPS=casino
+# Runs on the watch (ewt -P . run test/casino.ewt) or offline:
+#   cd tools/ewsim_host && EW_APPS=casino ./ewsimrec <proj>/EWatchOS2.1 --snap OUT test/casino.ewt
+# Seed 38 makes the first slots spin three bells (x30); the host suite
+# (test/casino/host) covers the rules and RTP. Must-fail twin: casino_mustfail.ewt.
+goto Casino
+wait 600
+expect screen Casino
+expect log CASINO.*enter
+raw casino reset
+raw casino seed 38
+# --- slots: 10 chips on three bells pays 300
+tap 65 96
+wait 400
+expect log open.SLOTS
+tap 193 240
+expect log slots.bet=10.stops=.*mult=30.pay=300.chips=1290 1500
+wait 2600
+snap casino_slots_win
+raw casino state
+expect log CASINO:.active=1.page=1.chips=1290.hidden=0
+expect noerr
+# --- bet selector: + raises the bet to 25
+tap 132 240
+wait 200
+tap 193 240
+expect log slots.bet=25 1500
+wait 2600
+btn short
+wait 300
+expect screen Casino
+# --- blackjack: deal, stand, the round settles
+tap 175 96
+wait 400
+tap 193 240
+expect log bj.deal.bet=10 1500
+wait 1600
+snap casino_bj_deal
+tap 120 240
+expect log bj.result.outcome= 3000
+wait 3500
+snap casino_bj_result
+btn short
+wait 300
+# --- roulette
+tap 65 162
+wait 400
+tap 193 240
+expect log roulette.bet=10.kind=0.pick=17.result= 1500
+wait 5600
+snap casino_roulette
+btn short
+wait 300
+# --- coin flip
+tap 175 162
+wait 400
+tap 193 240
+expect log coin.bet=10.call=0.result= 1500
+wait 2600
+snap casino_coin
+btn short
+wait 300
+# --- dice: shake the wrist to roll
+tap 65 228
+wait 400
+shake
+expect log dice.bet=10.kind=1.roll= 2500
+wait 2600
+snap casino_dice
+btn short
+wait 300
+# --- stats
+tap 175 228
+wait 400
+snap casino_stats
+raw casino state
+expect log CASINO:.active=1.page=2.*played=2,1,1,1,1
+btn short
+wait 300
+# --- bankrupt: free refill to 500 once a day
+raw casino chips 3
+tap 65 96
+wait 400
+expect log CASINO.*refill.chips=500 3500
+wait 2000
+snap casino_refill
+raw casino state
+expect log chips=500
+tap 120 140
+wait 300
+raw casino chips 0
+tap 175 162
+wait 3000
+expect log broke.no_refill_until_tomorrow 1000
+snap casino_broke
+raw casino state
+expect log chips=0
+btn short
+wait 300
+btn short
+wait 400
+expect screen AppList
+expect noerr

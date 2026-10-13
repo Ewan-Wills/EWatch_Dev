@@ -1,0 +1,11 @@
+# module test: build with EW_APPS=casino
+# MUST FAIL: seed 38 pays 300 on the first spin; this expects 310, so the
+# checker has to report it (proves `expect log` on casino lines can fail).
+goto Casino
+wait 600
+raw casino reset
+raw casino seed 38
+tap 65 96
+wait 400
+tap 193 240
+expect log slots.bet=10.stops=.*mult=30.pay=310 1500

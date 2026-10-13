@@ -1,0 +1,32 @@
+# module demo: build with EW_APPS=casino (ewsimrec clip: --lead 0 --hold 400, about 20.5 s)
+# Casino demo (EW_APPS=casino): slots win, blackjack hit+stand, roulette
+# straight-up 17, coin flip, dice rolled by a shake. Seeds make it repeatable.
+goto Casino
+raw casino seed 38,50,30,2,6
+tap 65 96
+tap 193 240
+wait 2700
+btn short
+tap 175 96
+tap 193 240
+wait 1200
+tap 44 240
+wait 550
+tap 120 240
+wait 1450
+btn short
+tap 65 162
+tap 205 193
+wait 200
+tap 172 130
+wait 200
+tap 193 240
+wait 4750
+btn short
+tap 175 162
+tap 193 240
+wait 2300
+btn short
+tap 65 228
+shake
+wait 1800
