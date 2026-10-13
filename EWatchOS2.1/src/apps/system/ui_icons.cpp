@@ -255,12 +255,13 @@ void drawIcon(Arduino_GFX *d, Icon ic, int16_t cx, int16_t cy, int16_t s,
       break;
     }
 #if EW_APP_PEDOMETER
-    case Icon::Steps: {                // two footprints, left one lower
+    case Icon::Steps: {                // two footprints: sole + heel, right foot ahead
+      int16_t sw = sc(s, 7, 24), sh = sc(s, 12, 24), hr = sc(s, 3, 24), gap = sc(s, 2, 24);
       for (int f = 0; f < 2; f++) {
-        int16_t fx = cx + (f ? sc(s, 3, 12) : -sc(s, 3, 12));
-        int16_t fy = cy + (f ? -sc(s, 2, 12) : sc(s, 2, 12));
-        d->fillRoundRect(fx - sc(s, 2, 12), fy - sc(s, 4, 12), sc(s, 4, 12), sc(s, 5, 12), sc(s, 2, 12), color);  // sole
-        d->fillCircle(fx, fy + sc(s, 3, 12), sc(s, 3, 24), color);                                               // heel
+        int16_t fx = cx + (f ? sc(s, 5, 24) : -sc(s, 5, 24));      // centre x of this foot
+        int16_t top = cy - sc(s, 13, 24) + (f ? 0 : sc(s, 5, 24));  // left foot one step behind
+        d->fillRoundRect(fx - sw / 2, top, sw, sh, sw / 2, color);  // sole (toes up)
+        d->fillCircle(fx, top + sh + gap + hr, hr, color);          // heel
       }
       break;
     }

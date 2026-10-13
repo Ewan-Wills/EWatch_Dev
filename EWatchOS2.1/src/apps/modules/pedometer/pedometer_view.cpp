@@ -156,7 +156,7 @@ static void drawWeek(Arduino_GFX *d, const AuraTheme &th, const PedoSnap &s) {
   char b[32], n1[16], n2[16];
   fmtThousands(tot, n1, sizeof n1);
   auraFontCentered(d, &FreeSansBold24pt7b, W / 2, 66, n1, kText);
-  auraTextCentered(d, W / 2, 76, "steps this week", 1, th.textDim);
+  auraTextCentered(d, W / 2, 76, "steps in 7 days", 1, th.textDim);
 
   const int16_t x0 = 20, slot = 29, bw = 19, top = 96, base = 214;
   const int16_t span = base - top;
@@ -196,10 +196,10 @@ static void drawWeek(Arduino_GFX *d, const AuraTheme &th, const PedoSnap &s) {
   fmtThousands(days ? tot / (uint32_t)days : 0, n1, sizeof n1);
   fmtThousands(best, n2, sizeof n2);
   snprintf(b, sizeof b, "avg %s   best %s", n1, n2);
-  auraTextCentered(d, W / 2, 246, b, 1, th.textDim);
-  d->setTextColor(kLine);
-  d->setCursor(x0 + 7 * slot - 30, gy - 10);
-  d->print("goal");
+  auraTextCentered(d, W / 2, 240, b, 1, th.textDim);
+  fmtThousands(s.goal, n1, sizeof n1);
+  snprintf(b, sizeof b, "- - goal %s", n1);       // the dashed line (a label on it hit today's value)
+  auraTextCentered(d, W / 2, 254, b, 1, kLine);
 }
 
 static void drawGoal(Arduino_GFX *d, const AuraTheme &th, const PedoSnap &s, int pressed) {
