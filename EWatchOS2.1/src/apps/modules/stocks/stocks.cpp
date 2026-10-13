@@ -74,7 +74,19 @@ static void nudgeRenderer() {
   model.revision++;
 }
 
-void stocksFeedLine(const char *line) {
+// REPLAY (recorded real prices played back) is accepted only from the console
+// in a simulator build; the RX task and every watch build reject it.
+#if defined(EWSIM_HOST)
+static const bool kReplayOk = true;
+#else
+static const bool kReplayOk = false;
+#endif
+
+static void feedLine(const char *line, bool fromConsole);
+
+void stocksFeedLine(const char *line) { feedLine(line, true); }
+
+static void feedLine(const char *line, bool fromConsole) {
   if (!line || line[0] != '>' || line[1] != '>') return;
   if (!ensureStore()) return;
   char buf[512];
@@ -82,7 +94,7 @@ void stocksFeedLine(const char *line) {
   if (n >= sizeof(buf)) return;    // overlong: drop, never parse a cut line
   memcpy(buf, line, n + 1);
   xSemaphoreTake(g_mutex, portMAX_DELAY);
-  bool ok = storeApplyLine(g_st, buf, millis());
+  bool ok = storeApplyLine(g_st, buf, millis(), kReplayOk && fromConsole);
   xSemaphoreGive(g_mutex);
   if (ok) nudgeRenderer();
 }
@@ -105,7 +117,7 @@ static void stocksRxTask(void *) {
       if (c < 0) break;
       if (c == '\n') {
         buf[len] = '\0';
-        if (len > 0 && !over) stocksFeedLine(buf);   // a cut line is never parsed
+        if (len > 0 && !over) feedLine(buf, false);  // a cut line is never parsed
         len = 0; over = false;
       } else if (c != '\r') {
         if (len < sizeof(buf) - 1) buf[len++] = (char)c;
@@ -347,6 +359,7 @@ struct Hdr {                  // a ticker's header fields (no series)
   uint16_t accent;
   uint8_t  dec, status, hasLegacyPct;
   float    price, legacyPct;
+  uint32_t priceT;
 };
 struct Snap {                 // what one frame needs, copied under the lock
   int     count;
@@ -426,6 +439,7 @@ void StocksView::render() {
     memcpy(S.hdr.name, T.name, sizeof(S.hdr.name));
     S.hdr.accent = T.accent; S.hdr.dec = T.dec; S.hdr.status = T.status;
     S.hdr.hasLegacyPct = T.hasLegacyPct; S.hdr.price = T.price; S.hdr.legacyPct = T.legacyPct;
+    S.hdr.priceT = T.priceT;
     for (int r = 0; r < kNumRes; r++) S.nonEmpty[r] = T.s[r].n > 0;
     // effective zoom level: the requested one, or the nearest with data
     auto effOf = [&](int want) {
@@ -527,7 +541,15 @@ void StocksView::render() {
     snprintf(chgTxt, sizeof(chgTxt), "%c%s", chg < 0 ? '-' : '+', a);
   }
 
-  bool liveType = T.status == ST_LIVE || T.status == ST_PROXY || T.status == ST_TEST;
+  bool liveType = T.status == ST_LIVE || T.status == ST_PROXY || T.status == ST_TEST ||
+                  T.status == ST_REPLAY;
+  char replayLab[20] = "REPLAY";
+  if (T.status == ST_REPLAY && T.priceT) {         // date of the recorded prices, local time
+    char d[10];
+    formatTime(T.priceT + (uint32_t)S.tz, LF_DMON, d, sizeof(d));
+    snprintf(replayLab, sizeof(replayLab), "REPLAY %s", d);
+    for (char *c = replayLab; *c; c++) if (*c >= 'a' && *c <= 'z') *c -= 32;
+  }
   bool stale = liveType && !S.live;
   float flashT = flashMs_ ? (float)(ms - flashMs_) / 700.f : 1.f;
   if (flashT > 1.f) flashT = 1.f;
@@ -578,6 +600,7 @@ void StocksView::render() {
     // status pill (right) and change over the window (left)
     const char *lab = nullptr; uint16_t sc = aura::kTextDim; bool dot = false;
     if (T.status == ST_TEST)            { lab = "TEST DATA"; sc = C_TEST; dot = true; }   // always marked
+    else if (T.status == ST_REPLAY)     { lab = replayLab;   sc = aura::kTeal; dot = true; }  // sim only
     else if (stale)                     { lab = "STALE";     sc = aura::kOrange; }
     else if (T.status == ST_LIVE)       { lab = "LIVE";      sc = C_UP;  dot = true; }
     else if (T.status == ST_PROXY)      { lab = "PROXY";     sc = aura::kPurple; dot = true; }

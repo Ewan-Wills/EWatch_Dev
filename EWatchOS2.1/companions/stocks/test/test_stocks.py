@@ -123,6 +123,15 @@ class Encoder(unittest.TestCase):
         self.assertEqual((t[1]["name"], t[1]["status"]), ("Gold (PAXG)", 4))
         self.assertEqual(t[0]["accent"], ((0x4C & 0xF8) << 8) | ((0x9B & 0xFC) << 3) | (0xFF >> 3))
 
+    def test_replay_status_only_when_allowed(self):
+        line = sf.encode_meta("BTC", "F7931A", 2, "REPLAY", "Bitcoin")
+        d = dump([line])                                  # default = live watch path
+        self.assertEqual(d["count"], 0)                   # whole META rejected
+        d = dump(["#replay 1", line])
+        self.assertEqual((d["count"], d["tickers"][0]["status"]), (1, 6))
+        d = dump(["#replay 1", sf.encode_meta("X", "112233", 2, "TEST", "x")])
+        self.assertEqual(d["tickers"][0]["status"], 5)    # TEST stays TEST
+
     def test_legacy_tick_still_parses(self):
         d = dump([">>TICK AAPL 182.5200 1.3400 5 180.1 181.0 181.8 182.1 182.52"])
         t = d["tickers"][0]

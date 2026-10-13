@@ -12,7 +12,10 @@
 //       Clock sync. The watch keeps epoch + elapsed millis; tz offset is only
 //       used to print local times on the time axis.
 //   >>META <SYM> <RRGGBB> <decimals> <status> <name ...>
-//       Ticker identity. status = LIVE | DELAYED | CLOSED | PROXY | TEST.
+//       Ticker identity. status = LIVE | DELAYED | CLOSED | PROXY | TEST | REPLAY.
+//       REPLAY (a recorded capture of real prices played back) is only accepted
+//       when the caller passes allowReplay (simulator builds, console path);
+//       otherwise the whole META line is rejected, so a live watch never shows it.
 //       name is the rest of the line (spaces allowed, max 19 chars kept).
 //   >>HIST <SYM> <res> <R|A> <t0> <step_s> <n> <v0> ... <v(n-1)>
 //       History for one zoom level: point i is at t0 + i*step. R replaces the
@@ -40,7 +43,7 @@ constexpr int kMaxTick = 12;     // distinct symbols held
 constexpr int kMaxPts  = 180;    // points per zoom level per symbol
 constexpr int kNumRes  = 6;
 
-enum Status : uint8_t { ST_NONE = 0, ST_LIVE, ST_DELAYED, ST_CLOSED, ST_PROXY, ST_TEST };
+enum Status : uint8_t { ST_NONE = 0, ST_LIVE, ST_DELAYED, ST_CLOSED, ST_PROXY, ST_TEST, ST_REPLAY };
 
 struct ResInfo {
   const char *label;   // chip text
@@ -97,7 +100,7 @@ struct Store {
 void  storeInit(Store &st, Ticker *mem);
 // Apply one line (modified in place). nowMs = local millis. Returns true if the
 // line was a recognised frame.
-bool  storeApplyLine(Store &st, char *line, uint32_t nowMs);
+bool  storeApplyLine(Store &st, char *line, uint32_t nowMs, bool allowReplay = false);
 int   storeFind(const Store &st, const char *sym);
 // Epoch seconds now (fractional), from the last >>NOW. 0 if no clock yet.
 double storeNow(const Store &st, uint32_t nowMs);

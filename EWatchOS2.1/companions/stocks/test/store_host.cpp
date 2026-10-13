@@ -8,6 +8,7 @@
 //   #window SYM RES [END]     computeWindow (+ axis labels); END default windowEnd()
 //   #price V DEC SEP          formatPrice (SEP: ',' or 0)
 //   #time EPOCH FMT           formatTime
+//   #replay 0|1               allowReplay for following lines (watch builds: always 0)
 //   >>...                     a protocol line (applied; prints {"ok":bool})
 #include <stdio.h>
 #include <string.h>
@@ -57,11 +58,13 @@ static void dump() {
 int main() {
   storeInit(g_st, g_mem);
   uint32_t ms = 0;
+  bool allowReplay = false;
   static char line[4096];
   while (fgets(line, sizeof line, stdin)) {
     size_t n = strlen(line);
     while (n && (line[n - 1] == '\n' || line[n - 1] == '\r')) line[--n] = 0;
     if (!strncmp(line, "#ms ", 4)) { ms = (uint32_t)strtoul(line + 4, nullptr, 10); continue; }
+    if (!strncmp(line, "#replay ", 8)) { allowReplay = atoi(line + 8) != 0; continue; }
     if (!strcmp(line, "#dump")) { dump(); fflush(stdout); continue; }
     if (!strncmp(line, "#price ", 7)) {
       double v; int dec; char sep[8] = "";
@@ -101,7 +104,7 @@ int main() {
       continue;
     }
     if (line[0] == '>' && line[1] == '>') {
-      bool ok = storeApplyLine(g_st, line, ms);
+      bool ok = storeApplyLine(g_st, line, ms, allowReplay);
       printf("{\"ok\":%d}\n", ok ? 1 : 0);
       continue;
     }

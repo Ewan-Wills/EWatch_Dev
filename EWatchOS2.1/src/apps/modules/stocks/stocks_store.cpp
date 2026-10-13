@@ -72,6 +72,7 @@ static uint8_t parseStatus(const char *s) {
   if (!strcmp(s, "CLOSED"))  return ST_CLOSED;
   if (!strcmp(s, "PROXY"))   return ST_PROXY;
   if (!strcmp(s, "TEST"))    return ST_TEST;
+  if (!strcmp(s, "REPLAY"))  return ST_REPLAY;
   return ST_NONE;
 }
 
@@ -138,7 +139,7 @@ void seriesAddLive(Series &s, uint32_t t, float v, uint32_t step) {
 // ---------------------------------------------------------------------------
 // line parser
 // ---------------------------------------------------------------------------
-bool storeApplyLine(Store &st, char *line, uint32_t nowMs) {
+bool storeApplyLine(Store &st, char *line, uint32_t nowMs, bool allowReplay) {
   if (!line || line[0] != '>' || line[1] != '>') return false;
   char *p = line + 2;
   char *cmd = nextTok(p);
@@ -163,13 +164,15 @@ bool storeApplyLine(Store &st, char *line, uint32_t nowMs) {
   if (!strcmp(cmd, "META")) {
     char *sym = nextTok(p), *col = nextTok(p), *dec = nextTok(p), *sts = nextTok(p);
     if (!sym || !col || !dec || !sts) return false;
+    uint8_t status = parseStatus(sts);
+    if (status == ST_REPLAY && !allowReplay) return false;   // never on a live watch
     int i = findOrAdd(st, sym);
     if (i < 0) return false;
     Ticker &t = st.tick[i];
     t.accent = parseHexColor(col);
     int d = atoi(dec);
     t.dec = (uint8_t)(d < 0 ? 0 : d > 6 ? 6 : d);
-    t.status = parseStatus(sts);
+    t.status = status;
     while (*p == ' ' || *p == '\t') p++;
     size_t n = strcspn(p, "\r\n");
     if (n > 0) {
@@ -281,7 +284,8 @@ double storeNow(const Store &st, uint32_t nowMs) {
 double windowEnd(const Ticker &t, int res, const Store &st, uint32_t nowMs, bool *live) {
   const Series &s = t.s[res];
   double now = storeNow(st, nowMs);
-  bool feeding = (t.status == ST_LIVE || t.status == ST_PROXY || t.status == ST_TEST) &&
+  bool feeding = (t.status == ST_LIVE || t.status == ST_PROXY || t.status == ST_TEST ||
+                  t.status == ST_REPLAY) &&
                  t.lastPtT != 0 && st.haveClock && now - (double)t.lastPtT < 30.0;
   if (live) *live = feeding;
   if (feeding) return now;
