@@ -1,12 +1,33 @@
 # module test: build with EW_APPS=stocks
-# stocks smoke: boots, swipe through (no PC data under ewt), no crash
-# app owns Serial: keep the ewt console alive (app PC-RX path is inert under test)
+# stocks: boots, takes a small TEST DATA set through the console (keepcon keeps
+# the console on Serial; ewlog forwards ">>" lines to the app), zoom + ticker
+# gestures, no crash. Gestures are >400 ms apart (the OS drops a repeat inside 400 ms). Values below are TEST DATA (status TEST, magenta pill).
 raw keepcon 1
 goto Stocks
 expect screen Stocks
 wait 600
+raw >>CLEAR
+raw >>NOW 1791906000 3600
+raw >>META AAA 4C9BFF 2 TEST Test A
+raw >>META BBB F7931A 2 TEST Test B
+raw >>HIST BBB 2 R 1791902460 60 4 50.00 49.80 49.90 49.70
+raw >>HIST AAA 3 R 1791820800 900 8 98.00 98.50 99.00 98.70 99.20 99.80 100.10 100.80
+raw >>HIST AAA 2 R 1791902460 60 10 100.00 100.20 100.10 100.40 100.30 100.60 100.50 100.70 100.90 100.80
+expect log show AAA res=1H count=2 3000
+snap stocks_1h
+raw >>PT AAA 1791906000 100.85
+expect log show AAA res=1M count=2 3000
+swipe d
+expect log show AAA res=5M 2000
+wait 500
+swipe d
+expect log show AAA res=1H 2000
+wait 500
+swipe u
+expect log show AAA res=5M 2000
+wait 500
 swipe l
-wait 400
+expect log show BBB res=1H 2000
 expect screen Stocks
 expect noerr
-snap boot
+snap stocks_bbb
