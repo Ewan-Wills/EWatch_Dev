@@ -661,7 +661,9 @@ static void taskIO(void *) {
 // Drop the LDO latch and stop. Called from the render task in response to
 // global power-off triggers (3 s button hold) or from PowerOffView.
 static void shutdownNow() {
-  ewlogFlush();                        // buffered log lines (ewlog) before the rail drops
+  // Leave a trace: a power-off otherwise looks like an unexplained reset.
+  EWLOGW("PWR", "shutdown=button_hold");
+  ewlogFlush();
   if (gfx) {
     gfx->fillScreen(BLACK);
     gfx->setTextColor(WHITE, BLACK);
