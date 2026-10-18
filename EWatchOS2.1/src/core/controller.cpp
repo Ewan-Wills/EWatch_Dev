@@ -478,6 +478,11 @@ static void taskIO(void *) {
                 postEvent(ge);
               } else
 #endif  // EW_APP_MOTION
+#if EW_APP_HOPPER
+              // Hopper: a jump tap that drifts sideways must not quit the level.
+              if (scr == Screen::Hopper) {
+              } else
+#endif  // EW_APP_HOPPER
 #if EW_APP_WRITE
               // Write: a left-to-right stroke (H crossbar, space) is ink, not back.
               if (scr == Screen::Write) {

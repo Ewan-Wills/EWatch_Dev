@@ -17,6 +17,9 @@
 #if EW_APP_MOUSE
 #include "btmouse.h"
 #endif  // EW_APP_MOUSE
+#if EW_APP_HOPPER
+bool hopperConsole(const char *line);   // modules/hopper/hopper.cpp
+#endif  // EW_APP_HOPPER
 #if EW_APP_WRITE
 bool writeConsole(const char *line);    // modules/write/write_view.cpp
 #endif  // EW_APP_WRITE
@@ -376,6 +379,10 @@ static void handleLine(char *line) {
   } else if (writeConsole(line)) {
     // `write text`: the Write app's text (tests)
 #endif  // EW_APP_WRITE
+#if EW_APP_HOPPER
+  } else if (hopperConsole(line)) {
+    // Hopper test hooks (modules/hopper/hopper.cpp)
+#endif  // EW_APP_HOPPER
 #if EW_APP_MOTION
   } else if (motionConsole(line)) {
     // motion LM commands (modules/motion/motion_engine.cpp)

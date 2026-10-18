@@ -91,6 +91,9 @@
 #if EW_APP_RACER
 View *racerViewPtr();   // games/racer_view.cpp
 #endif  // EW_APP_RACER
+#if EW_APP_HOPPER
+View *hopperViewPtr();  // modules/hopper/hopper.cpp
+#endif  // EW_APP_HOPPER
 #if EW_APP_DOOM
 View *doomViewPtr();    // games/doom_app.cpp
 #endif  // EW_APP_DOOM
@@ -179,6 +182,9 @@ static const AuraEntry kTopApps[] = {
 #if EW_APP_RACER
   { "Racer",     Icon::Car,       aura::kOrange, Screen::Racer,       nullptr },
 #endif  // EW_APP_RACER
+#if EW_APP_HOPPER
+  { "Hopper",    Icon::Frog,      aura::kGreen,  Screen::Hopper,      nullptr },
+#endif  // EW_APP_HOPPER
 #if EW_APP_PET
   { "Pet",       Icon::Paw,       aura::kPink,   Screen::Tamagotchi,  nullptr },
 #endif  // EW_APP_PET
@@ -403,6 +409,9 @@ View *viewFor(Screen s) {
 #if EW_APP_RACER
     case Screen::Racer:           return racerViewPtr();
 #endif  // EW_APP_RACER
+#if EW_APP_HOPPER
+    case Screen::Hopper:          return hopperViewPtr();
+#endif  // EW_APP_HOPPER
 #if EW_APP_DOOM
     case Screen::Doom:            return doomViewPtr();
 #endif  // EW_APP_DOOM

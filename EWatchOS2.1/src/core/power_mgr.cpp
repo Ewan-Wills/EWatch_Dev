@@ -227,6 +227,9 @@ static bool screenBlocksSleep(Screen s) {
 #if EW_APP_RACER
     case Screen::Racer:
 #endif  // EW_APP_RACER
+#if EW_APP_HOPPER
+    case Screen::Hopper:
+#endif  // EW_APP_HOPPER
 #if defined(EWATCH_ENABLE_ISLAND) && EWATCH_ENABLE_ISLAND
     case Screen::Island:
 #endif

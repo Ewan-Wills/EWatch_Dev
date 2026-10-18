@@ -1,0 +1,43 @@
+# needs EW_APPS=hopper (e.g. EW_APPS="doom books hopper")
+goto AppList
+wait 600
+goto Hopper
+wait 1000
+expect screen Hopper
+tilt 0 0 1
+wait 300
+tap 120 165
+wait 3200
+expect log I/HOP: start level=1-1
+raw hop god 1
+raw hop warp 19 11
+wait 400
+long 120 150 250
+wait 1500
+tilt -0.3 0 0.95
+expect log form=1 6000
+tilt 0 0 1
+wait 300
+raw hop warp 186
+wait 300
+tilt -0.4 0 0.9
+expect log I/HOP: goal level=1-1 4000
+wait 6000
+expect log I/HOP: clear level=1-1
+wait 3000
+expect log I/HOP: start level=1-2
+tilt -0.3 0 0.95
+wait 5500
+expect log I/HOP: fps=(2[0-9]|3[0-9]).*dma=1
+tilt 0 0 1
+btn hold 900
+wait 400
+expect log I/HOP: pause
+tap 120 185
+wait 600
+expect log I/HOP: quit
+tilt off
+btn short
+wait 800
+expect screen AppList
+expect noerr
