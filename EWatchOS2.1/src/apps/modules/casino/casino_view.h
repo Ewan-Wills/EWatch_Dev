@@ -14,6 +14,6 @@ private:
   bool animating = false;
 };
 
-// Console (tests): `casino seed N[,N..] | chips N | state | play | reset`
+// Console (tests): `casino seed N[,N..] | chips N | state | play | reset | film` (film: scripted video run, see casino_app.cpp)
 // (a comma list reseeds at the start of each of the next rounds).
 bool casinoConsole(const char *line);

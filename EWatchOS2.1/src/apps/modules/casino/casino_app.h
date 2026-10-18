@@ -31,7 +31,7 @@ struct App {
   float shown = 0;             // the balance on screen (rolls up to the real one)
   uint32_t lastMs = 0;
   int pressed = -1;            // button id held down (drawn highlighted)
-  int32_t bet(Game g) const { return kBets[betIdx[g]]; }
+  int32_t bet(Game g) const;   // kBets[betIdx[g]] (film mode: dice is always all-in, see casino_app.cpp)
 };
 extern App app;
 

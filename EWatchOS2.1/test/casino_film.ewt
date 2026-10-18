@@ -1,0 +1,38 @@
+# Film take for the "betting tokens" short (EW_APPS=casino, feat/casino-film). `casino film` arms the scripted run:
+# 960 tokens -> slots (shake) three bells 1,250 -> blackjack dealer blackjack 750 -> roulette 0 250 ->
+# dice (shake) 2+4 all-in 0 -> BROKE -> free refill 500. Record with ewsimrec (see video-editing/projects/ewatch-casino-short).
+goto AppList
+raw casino film
+goto Casino
+wait 1500
+tap 65 96
+wait 900
+shake
+expect log slots .*chips=1250 3000
+wait 3600
+btn short
+wait 700
+tap 175 96
+wait 700
+tap 193 240
+expect log bj result .*chips=750 3000
+wait 2600
+btn short
+wait 700
+tap 65 162
+wait 700
+tap 193 240
+expect log roulette .*result=0 .*chips=250 3000
+wait 5200
+btn short
+wait 700
+tap 65 228
+wait 900
+shake
+expect log dice .*roll=2\+4 .*chips=0 3000
+wait 2600
+# try again with 0 tokens -> BROKE page (2.4 s) -> free daily refill of 500
+shake
+wait 3200
+expect log refill chips=500
+wait 3600

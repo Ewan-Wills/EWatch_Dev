@@ -10,6 +10,7 @@
 #include "casino_app.h"
 #include "haptic.h"
 #include "ewlog.h"
+#include "power_mgr.h"
 #include "model.h"
 #include "power_mgr.h"
 
@@ -103,19 +104,32 @@ void drawChipIcon(const Target &t, float cx, float cy, float r, uint16_t c) {
   ring(t, cx, cy, r * 0.5f, r * 0.58f, kCream);
 }
 
+static bool sFilm = false, sFilmArmedOnce = false;   // film mode (see filmArm)
+static uint32_t sFilmSeed[kGames] = {0};              // per game, used by that game's first round after arming
+
+// Film mode: dice (the last game of the take) is always all-in, so the take ends on exactly 0 tokens even if
+// an extra round happened earlier (a second wrist flick, a resent shake).
+int32_t App::bet(Game g) const {
+  if (sFilm && g == G_DICE && bank.chips >= kBets[0]) return bank.chips;
+  return kBets[betIdx[g]];
+}
+
 void drawHeader(StripGfx &g, const Target &t, const char *title) {
   if (!t.rows(0, 44)) return;
   char buf[20];
   fmtChips(buf, (int32_t)lroundf(app.shown));
   int16_t w = textWidth(g, kFontB12, buf);
   int16_t x0 = 120 - (w + 22) / 2;
+  if (sFilm) x0 -= 21;                               // room for " TOKENS" (6 x 6 px + gap)
   if (title) {
     text(g, nullptr, 120, 4, title, kDim, CENTER, 1);
     drawChipIcon(t, x0 + 8, 25, 8, kRed);
     text(g, kFontB12, x0 + 22, 33, buf, kCream, LEFT);
+    if (sFilm) text(g, nullptr, x0 + 26 + w, 25, "TOKENS", kGold, LEFT, 1);
   } else {
     drawChipIcon(t, x0 + 8, 20, 8, kRed);
     text(g, kFontB12, x0 + 22, 28, buf, kCream, LEFT);
+    if (sFilm) text(g, nullptr, x0 + 26 + w, 20, "TOKENS", kGold, LEFT, 1);
   }
 }
 
@@ -185,9 +199,34 @@ void banner(StripGfx &g, const Target &t, int y, const char *s, uint16_t color, 
 static uint32_t sSeedQ[8];
 static volatile int sSeedQn = 0, sSeedQi = 0;
 
+// Film mode (video shoot, Ewan 2026-10-13): `casino film` arms a scripted run so the rounds land on the
+// script whatever is tapped: 960 tokens; slots bet 10 -> three bells (seed 38) = 1,250; blackjack 500 ->
+// dealer blackjack (45) = 750; roulette 500 -> 0 (11) = 250; dice 250 -> 2+4 (7, loses on SEVEN/HIGH) = 0 ->
+// BROKE -> free refill 500. Play the games in that order. Seeds found with the host logic
+// (casino_logic.cpp). While armed: balance labelled TOKENS, screen kept awake. Long-press the menu header
+// re-arms it for another take (only after a `casino film` since boot, so normal play can't trigger it).
+static void filmArm() {
+  app.bank = Bank();
+  app.bank.chips = 960;
+  app.bank.refillDay = 0;
+  app.betIdx[G_SLOTS] = 1;       // 10
+  app.betIdx[G_BLACKJACK] = 6;   // 500
+  app.betIdx[G_ROULETTE] = 6;    // 500
+  app.betIdx[G_DICE] = 5;        // 250
+  // One seed per game (not one queue), so a stray extra round of one game doesn't shift the others.
+  sFilmSeed[G_SLOTS] = 38; sFilmSeed[G_BLACKJACK] = 45; sFilmSeed[G_ROULETTE] = 11;
+  sFilmSeed[G_COIN] = 0;   sFilmSeed[G_DICE] = 7;
+  sSeedQi = sSeedQn = 0;
+  app.hidden = 0; app.shown = (float)app.bank.chips;
+  save();
+  sFilm = sFilmArmedOnce = true;
+  EWLOGI("CASINO", "film armed chips=%ld", (long)app.bank.chips);
+}
+
 bool stake(Game game, int32_t amount) {
   if (app.bank.broke()) { requestBankrupt(); return false; }
   if (sSeedQi < sSeedQn) { app.rng.seed(sSeedQ[sSeedQi++]); app.shoe.pos = kShoeCards; }
+  else if (sFilm && sFilmSeed[game]) { app.rng.seed(sFilmSeed[game]); sFilmSeed[game] = 0; app.shoe.pos = kShoeCards; }
   if (amount > app.bank.chips) {               // clamp the bet to what's left
     app.betIdx[game] = (uint8_t)betIndexFor(app.bank.chips);
     amount = app.bet(game);
@@ -259,9 +298,10 @@ static void drawMenu(StripGfx &g, const Target &t) {
     char buf[20];
     fmtChips(buf, (int32_t)lroundf(app.shown));
     int16_t w = textWidth(g, kFontB12, buf);
-    int16_t x0 = 120 - (w + 22) / 2;
+    int16_t x0 = 120 - (w + 22) / 2 - (sFilm ? 21 : 0);
     drawChipIcon(t, x0 + 8, 46, 8, kRed);
     text(g, kFontB12, x0 + 22, 54, buf, kCream, LEFT);
+    if (sFilm) text(g, nullptr, x0 + 26 + w, 46, "TOKENS", kGold, LEFT, 1);
   }
   for (int i = 0; i < 6; i++) {
     const Rect &r = kTiles[i].r;
@@ -374,7 +414,7 @@ static void drawStrip(StripGfx &g, const Target &t, void *ctx) {
 // console mailbox (console task -> render task)
 static volatile int32_t sCmdChips = -1;
 static volatile uint32_t sCmdSeed = 0;
-static volatile bool sCmdSeedSet = false, sCmdPlay = false, sCmdReset = false;
+static volatile bool sCmdSeedSet = false, sCmdPlay = false, sCmdReset = false, sCmdFilm = false;
 static volatile bool sActive = false;
 
 static void runConsoleCmds() {
@@ -384,6 +424,7 @@ static void runConsoleCmds() {
     app.bank.chips = sCmdChips; app.hidden = 0; app.shown = (float)sCmdChips; save();
     sCmdChips = -1;
   }
+  if (sCmdFilm) { sCmdFilm = false; filmArm(); }
   if (sCmdPlay) { sCmdPlay = false; if (sPage == Page::Game && sGame && sGame->idle()) sGame->autoplay(); }
 }
 
@@ -405,6 +446,7 @@ bool casinoConsole(const char *line) {
   }
   else if (!strncmp(a, "chips ", 6)) sCmdChips = atol(a + 6);
   else if (!strcmp(a, "play")) sCmdPlay = true;
+  else if (!strcmp(a, "film")) sCmdFilm = true;
   else if (!strcmp(a, "reset")) sCmdReset = true;
   else if (!strcmp(a, "state")) {
     Serial.printf("CASINO: active=%d page=%d chips=%ld hidden=%ld big=%ld played=%lu,%lu,%lu,%lu,%lu\n",
@@ -413,7 +455,7 @@ bool casinoConsole(const char *line) {
                   (unsigned long)app.bank.played[2], (unsigned long)app.bank.played[3],
                   (unsigned long)app.bank.played[4]);
     return true;
-  } else { Serial.println("usage: casino seed N[,N..] | chips N | state | play | reset"); return true; }
+  } else { Serial.println("usage: casino seed N[,N..] | chips N | state | play | reset | film"); return true; }
   Serial.println("casino ok");
   return true;
 }
@@ -452,6 +494,12 @@ void CasinoView::onEvent(const Event &e) {
       if (sPage == Page::Game) { app.hidden = 0; }     // leaving: show the real balance
       openPage(Page::Menu);
       buzz(60, 12);
+      return;
+    case EventType::Gesture:
+      if (e.gesture == Gesture::LongPress && sFilmArmedOnce && sPage == Page::Menu && e.y < 64) {
+        app.pressed = -1;                         // don't also open a tile on release
+        filmArm(); bigWinBuzz();
+      }
       return;
     case EventType::ImuMotion:
       if (sPage == Page::Game && sGame) sGame->shake();
@@ -500,6 +548,7 @@ void CasinoView::render() {
   float dt = (float)(now - app.lastMs);
   app.lastMs = now;
   runConsoleCmds();
+  if (sFilm) powerOnActivity();               // film mode: never dim mid-take
 
   bool anim = false;
   if (sPage == Page::Game && sGame) {

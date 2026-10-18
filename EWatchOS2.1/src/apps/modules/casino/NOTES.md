@@ -149,3 +149,14 @@ OS hooks (all `#if EW_APP_CASINO` except the Screen id and the Icon enum value):
   spin shows up (played=2). Fix: keep the screen awake while a game page is open (guarded).
 - `ewt record` of Casino is torn and ~1 fps: the GDMA strip push isn't fully mirrored into the
   ewsim shadow (needs ewsimTapRows on every strip). Use ewsimrec or a camera for footage.
+
+## Film mode (branch feat/casino-film, 2026-10-13, for the "betting tokens" short)
+`casino film` (console, e.g. `ewt raw "casino film"`) arms a scripted take: 960 TOKENS; each game's FIRST round after
+arming uses its own seed (slots 38 = three bells, blackjack 45 = dealer blackjack, roulette 11 = 0, dice 7 = 2+4), so the
+order doesn't matter and a stray extra round of one game doesn't shift the others; dice is always ALL-IN in film mode, so
+the take ends on exactly 0 tokens whatever happened before -> shake again -> BROKE -> daily refill +500. Bets preset:
+slots 10, blackjack 500, roulette 500. While armed the balance reads TOKENS and the screen never dims. Long-press the
+menu header (top 64 px) re-arms for another take (only after `casino film` since boot). Seeds found with the host logic.
+Verified on the V2.0 watch 2026-10-13 (with a deliberate extra slots spin: 1250 -> 1240 -> 740 -> 240 -> 0 -> refill 500),
+frame_ms 37-47 (~21-27 fps). Sim take: `test/casino_film.ewt` (PASS). Known: the dice log line prints bet=<step> after
+an all-in (the balance math is right).
