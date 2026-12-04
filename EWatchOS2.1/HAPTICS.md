@@ -14,6 +14,10 @@ haptic(HapticRole::Confirm);      // saved
 haptic(HapticRole::Collect);      // picked up a coin
 ```
 
+> **V2.1 boards: haptics are off by default and capped at a low level.** Motor
+> current dips the shared battery rail and can reset or switch off the watch.
+> Details and test numbers: [docs/haptics-power-rail.md](docs/haptics-power-rail.md).
+
 | file | what it is |
 |---|---|
 | `src/core/haptic_roles.{h,cpp}` | **the role table**: use case -> effect. Edit here to retune |
