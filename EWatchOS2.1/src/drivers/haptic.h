@@ -89,3 +89,8 @@ void     hapticBuzz(uint8_t intensity, uint16_t duration_ms);
 
 void     hapticSetStrengthPct(uint8_t pct);
 uint8_t  hapticStrengthPct();          // the current multiplier (0 = silent)
+
+// Light-sleep guard: stop any effect, de-energise the driver and refuse new
+// effects until hapticResume(). Returns true if the driver was on or busy.
+bool hapticQuiesce(uint32_t maxWaitMs);
+void hapticResume();

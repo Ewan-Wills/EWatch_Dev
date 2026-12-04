@@ -127,7 +127,31 @@ static const int      HOLD_MAX = 105;
 static const uint32_t HOLD_MS  = 150;
 static uint32_t       sHighSince = 0;   // millis() when drive went above HOLD_MAX (0 = not)
 
+// Low-current drive (2026-12-04). On the V2.1 board the DRV2603 and the
+// whole system share the battery rail (USB only feeds the TP4056 charger),
+// and the motor's return current runs through the cell protection FETs.
+// Full kicks and reverse brakes dipped that rail enough to corrupt the
+// system timer (task/interrupt WDT resets) or drop the power latch (watch
+// fully off). Measured on an 8-minute sleep/wake soak:
+//   full drive -> off within 4 min;  level 70, no brake -> off within 8 min;
+//   level 50 + soft start -> 1 reset in 137 cycles;  motor off -> 0 in 134.
+// So every effect is clamped to HAPTIC_MAX_LEVEL, never reverses (no brake;
+// the driver goes Hi-Z instead, which is also coast), and soft-starts.
+// Haptics are off by default (model.hapticStrength = 0) and can be turned
+// on from the swipe-down menu. See docs/haptics-power-rail.md.
+static const int HAPTIC_MAX_LEVEL = 50;
+static const int SOFT_START_STEP  = 8;     // max level rise per ms
+
+static volatile bool sQuiesced = false;   // hapticQuiesce(): light sleep pending
+
+static void driverOff() {
+  ledcWrite(HAPTIC_LEDC_CH, DUTY_MID);
+  if (sEnabled) { digitalWrite(PIN_MOTOR_EN, LOW); sEnabled = false; }
+  sLevel = 0;
+}
+
 static void writeLevel(int level) {
+  if (sQuiesced) { driverOff(); return; }   // never re-energise once sleep is pending
   if (level > 127) level = 127;
   if (level < -127) level = -127;
   if (level > HOLD_MAX) {
@@ -142,11 +166,21 @@ static void writeLevel(int level) {
   // turns at all. Levels at or under MIN_SPIN (ramp starts) pass through.
   int mag = level < 0 ? -level : level;
   if (mag > MIN_SPIN) mag = MIN_SPIN + (mag - MIN_SPIN) * (int)g_strengthPct / 100;
-  int scaled = level < 0 ? -mag : mag;
+  int scaled = level < 0 ? 0 : mag;          // no reverse drive (brake)
+  if (scaled > HAPTIC_MAX_LEVEL) scaled = HAPTIC_MAX_LEVEL;
+  if (scaled == 0) { driverOff(); return; }  // coast = Hi-Z, not EN high at 50 %
+  if (!sEnabled) {
+    ledcWrite(HAPTIC_LEDC_CH, DUTY_MID);
+    digitalWrite(PIN_MOTOR_EN, HIGH);
+    sEnabled = true;
+  }
+  // Soft start: never step from rest to full voltage (stall inrush).
+  for (int l = sLevel + SOFT_START_STEP; l < scaled; l += SOFT_START_STEP) {
+    ledcWrite(HAPTIC_LEDC_CH, DUTY_MID + l * 511 / 127);
+    vTaskDelay(1);
+  }
   sLevel = (int8_t)scaled;
-  uint32_t duty = scaled <= -127 ? 0 : DUTY_MID + scaled * 511 / 127;   // 1023 = 100 %
-  if (!sEnabled) { digitalWrite(PIN_MOTOR_EN, HIGH); sEnabled = true; }
-  ledcWrite(HAPTIC_LEDC_CH, duty);
+  ledcWrite(HAPTIC_LEDC_CH, DUTY_MID + scaled * 511 / 127);   // 1023 = 100 %
 }
 
 static void motorOff() {
@@ -216,8 +250,27 @@ void hapticBegin() {
   xTaskCreatePinnedToCore(hapticTask, "haptic", 2560, nullptr, 6, &sTask, 1);
 }
 
+// Light-sleep guard. esp_light_sleep_start() freezes this task and the LEDC
+// clock wherever they are, so with EN high the DRV2603 would keep driving
+// the motor for the whole sleep. The power manager calls hapticQuiesce()
+// right before light sleep and hapticResume() right after.
+bool hapticQuiesce(uint32_t maxWaitMs) {
+  sQuiesced = true;
+  bool was = sEnabled || sBusy;
+  if (sQueue) xQueueReset(sQueue);
+  if (sBusy) { sAbort = true; if (sTask) xTaskNotifyGive(sTask); }
+  uint32_t t0 = millis();
+  while (sBusy && millis() - t0 < maxWaitMs) vTaskDelay(1);
+  ledcWrite(HAPTIC_LEDC_CH, DUTY_MID);      // whatever the task is doing,
+  digitalWrite(PIN_MOTOR_EN, LOW);          // the pins end up safe
+  sEnabled = false;
+  return was;
+}
+
+void hapticResume() { sQuiesced = false; }
+
 static void submit(const Req &r) {
-  if (!sQueue || g_strengthPct == 0) return;
+  if (!sQueue || g_strengthPct == 0 || sQuiesced) return;
   if (sBusy && r.priority > sPlayPrio) {
     xQueueReset(sQueue);          // drop the queued small stuff too
     sAbort = true;

@@ -156,7 +156,9 @@ struct Model {
   // Haptic feedback strength as a percentage (0 = off, 100 = full motor).
   // Every haptic effect / hapticBuzz() scales its drive level by this factor, so this
   // single slider tames every alert/UI buzz on the device.
-  uint8_t  hapticStrength = 100;
+  // Default OFF on V2.1: motor current dips the shared battery rail (see
+  // docs/haptics-power-rail.md). Turn on from the swipe-down menu.
+  uint8_t  hapticStrength = 0;
 
   // Local-time offset from UTC in minutes. Used by the NTP sync button to
   // convert SNTP's UTC reading into local time before writing the RTC.

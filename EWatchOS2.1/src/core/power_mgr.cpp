@@ -14,6 +14,7 @@
 #include "controller.h"
 #include "wifi_svc.h"
 #include "ewlog.h"
+#include "haptic.h"
 #include "apptimer.h"     // timerArmed(): the countdown must wake us from light sleep
 #include "bluetooth.h"   // btRemoteOn(): no real light sleep while BLE is up
 #if EW_APP_MOUSE
@@ -42,6 +43,10 @@ static int8_t      sRaiseTestReq = -1;   // `pwr raisetest [fresh]`: 0 = keep ba
 static bool        sSafeMode = false;   // crash-loop give-up: never sleep
 static uint16_t    sDeepTestSec = 0;   // RAM only: deep sleep on USB (bench test)
 static bool        sSleepReq = false;   // powerRequestSleep(): skip the timeout
+static uint32_t    sLsMotorOn = 0;      // light sleeps entered with the motor driver on/busy
+static uint32_t    sTimeJumps = 0;      // light sleeps that "lasted" far longer than asked
+static volatile uint32_t sBenchWakeMs = 0;   // bench: self-wake after this long asleep (0 = off)
+void powerBenchWake(uint32_t ms) { sBenchWakeMs = ms; }
 
 void powerSetSafeMode(bool on) { sSafeMode = on; }
 
@@ -89,6 +94,9 @@ PowerState powerState() { return sState; }
 const PowerConfig &powerConfig() { return sCfg; }
 
 bool powerDevMode() {
+#if defined(EW_FORCE_REAL_SLEEP) && EW_FORCE_REAL_SLEEP
+  return false;                    // bench: battery behaviour while on USB
+#endif
 #if defined(EW_DEV_MODE) && EW_DEV_MODE
   return true;
 #else
@@ -529,7 +537,7 @@ static void enterScreenOff() {
   bool raiseWake = wkImu && raiseThr > 0;      // "Wake on IMU" ticked AND a threshold
   sRaiseWakeEnabled = raiseWake;
   sTouchWakeEnabled = wkTouch;                 // "Wake on Touch"
-  const uint32_t offStartMs = millis();
+  uint32_t offStartMs = millis();   // re-based after a timer jump (see light sleep)
   // Deep sleep looks like a crash (USB port gone, wake = reboot), so: never
   // while USB is attached, and never sooner than 60 s of screen-off.
   if (toDeepSec > 0 && toDeepSec < 60) toDeepSec = 60;
@@ -657,6 +665,8 @@ static void enterScreenOff() {
       uint32_t t = tIn <= 0 ? 1 : (uint32_t)tIn;
       if (t < horizon) horizon = t;
     }
+    const uint32_t benchMs = sBenchWakeMs;
+    if (benchMs && benchMs < horizon) horizon = benchMs;
     if (horizon < 50) horizon = 50;
 
     // Real light sleep would kill an active radio (softAP beacons / an open
@@ -672,16 +682,36 @@ static void enterScreenOff() {
     if (dev || wifiSvcRadioActive() || btRemoteOn()) {
 #endif  // EW_APP_MOUSE
       wake = fakeSleepWait(horizon);
+      if (wake == WK_TIMER && benchMs && horizon == benchMs) wake = WK_BUTTON;   // bench self-wake
       tWakeUs = esp_timer_get_time();
     } else {
       esp_sleep_enable_timer_wakeup((uint64_t)horizon * 1000ULL);
+      // Never sleep with the haptic driver energised: light sleep freezes
+      // the haptic task and the PWM clock, so the DRV2603 would keep
+      // driving the motor (off the shared battery rail) for the whole sleep.
+      if (hapticQuiesce(300)) sLsMotorOn++;
+      const int64_t tSleepUs = esp_timer_get_time();
       esp_light_sleep_start();
       tWakeUs = esp_timer_get_time();
+      hapticResume();
+      {
+        // Timer-jump guard: a sleep can't outlast its wake timer by much.
+        // If esp_timer says it did, the clock leapt (seen after rail dips,
+        // millis() jumping by days): don't let that leap fire the
+        // deep-sleep deadline and switch the watch off.
+        const int64_t sleptMs = (tWakeUs - tSleepUs) / 1000;
+        if (sleptMs > (int64_t)horizon + 10000) {
+          sTimeJumps++;
+          EWLOGE("PWR", "time_jump slept_ms=%lld horizon_ms=%lu", (long long)sleptMs, (unsigned long)horizon);
+          offStartMs = millis();
+        }
+      }
       esp_sleep_wakeup_cause_t c = esp_sleep_get_wakeup_cause();
       if (c == ESP_SLEEP_WAKEUP_GPIO) wake = classifyGpioWake();
       else if (c == ESP_SLEEP_WAKEUP_TIMER) wake = WK_TIMER;
       else wake = WK_NONE;
       if (wake == WK_NONE) wake = classifyGpioWake();   // pulse gone: ISR flag
+      if (wake == WK_TIMER && benchMs && horizon == benchMs) wake = WK_BUTTON;   // bench self-wake
       // A GPIO wake whose pulse ended before we sampled and whose ISR ran
       // right after resume still shows up as touchPending on the next
       // classify — handled by the loop coming back around.
@@ -1127,6 +1157,7 @@ void powerStatsPrint(Stream &out) {
              (unsigned long)sWakeCount, (unsigned long)avgWake,
              (unsigned long)sWakeMsMax, (unsigned long)sLightSleepEntries,
              (unsigned long)sSimulatedSleeps, (unsigned long)sSpuriousWakes);
+  out.printf("  ls_motor_on=%lu time_jumps=%lu\n", (unsigned long)sLsMotorOn, (unsigned long)sTimeJumps);
   out.printf("  wifi_assoc_ms=%lu wifi_duty_pct=%lu\n",
              (unsigned long)sWifiAssocMs, (unsigned long)dutyPct);
 #if defined(BAT_MON_SUPPORTED)
