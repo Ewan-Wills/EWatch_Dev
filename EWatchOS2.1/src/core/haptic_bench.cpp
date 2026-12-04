@@ -5,6 +5,7 @@
 //   hap play NAME | hap buzz I MS | hap stop
 //   hap raw L MS [L MS ...]      custom steps (level -127..127, ms), max 16
 //   hap meter NAME|raw|none|all  play + record the vibration envelope
+//   hap soak MIN | hap soaksleep MIN | hap soakstat | hap soakstop   (hap_soak.cpp)
 //
 // Meter output (one pair per effect):
 //   HM <name> drive=<ms> peak=<mg> on=<ms> tail=<ms> floor=<mg>
@@ -171,6 +172,17 @@ bool hapticConsole(const char *line) {
   const char *arg = line[3] ? line + 4 : "";
   char cmd[12] = "", name[24] = "";
   sscanf(arg, "%11s %23s", cmd, name);
+  // Unattended soak (src/core/hap_soak.cpp), see docs/haptics-power-rail.md.
+  if (!strcmp(cmd, "soak") || !strcmp(cmd, "soaksleep")) {
+    extern void soakStart(uint32_t, bool);
+    int m = atoi(name); if (m <= 0) m = 5;
+    bool sl = !strcmp(cmd, "soaksleep");
+    soakStart(m, sl);
+    Serial.printf("soak started %d min mode=%s\n", m, sl ? "sleep" : "awake");
+    return true;
+  }
+  if (!strcmp(cmd, "soakstat")) { extern void soakPrint(); soakPrint(); return true; }
+  if (!strcmp(cmd, "soakstop")) { extern void soakStop(); soakStop(); Serial.println("soak stopping"); return true; }
   if (!strcmp(cmd, "list") || !*cmd) {
     Serial.print("effects:");
     for (int i = 0; i < (int)Haptic::Count; i++) Serial.printf(" %s", hapticEffect((Haptic)i).name);

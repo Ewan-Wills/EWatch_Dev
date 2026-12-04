@@ -453,6 +453,7 @@ void setup() {
   if (!gSafeMode) spotifyInit();       // load Client ID + refresh token (NVS)
 #endif
   controllerStartTasks();
+  { extern void soakBoot(); soakBoot(); }   // resume a bench `hap soak` after a crash reset
   if (!gSafeMode) wifiSvcStartTask();
 #if defined(EW_APP_SPOTIFY) && EW_APP_SPOTIFY && \
     defined(EWATCH_ENABLE_WIFI) && EWATCH_ENABLE_WIFI
