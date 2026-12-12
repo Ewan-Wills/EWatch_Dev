@@ -156,8 +156,8 @@ noise the PC side can ignore.
 ## 7. Exactly what Ewan must do to verify on hardware
 
 ```sh
-export PLATFORMIO_CORE_DIR=/Users/ewills/Documents/EWatch/.pio-core-shortsapps
-cd /Users/ewills/Documents/EWatch/EWatch_Firmware/ShortsApps/hidctl
+export PLATFORMIO_CORE_DIR=~/Documents/EWatch/.pio-core-shortsapps
+cd ~/Documents/EWatch/EWatch_Firmware/ShortsApps/hidctl
 ~/.platformio/penv/bin/pio run -e ewatch -t upload        # flash
 # then, in a SEPARATE terminal set up the feeder (do NOT keep pio monitor open
 # on the same port — it fights the feeder for the CDC port):

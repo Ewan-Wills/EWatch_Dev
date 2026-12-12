@@ -178,7 +178,7 @@ use `dtap` for tap-tap.
 ## For the hardware session (I did not touch the watch)
 ```
 EWT="python3 $HOME/Documents/Claude Knowledge Base/firmware/knowledge/ewt.py"
-export PLATFORMIO_CORE_DIR=/Users/ewills/Documents/EWatch/.pio-core-shortsapps
+export PLATFORMIO_CORE_DIR=~/Documents/EWatch/.pio-core-shortsapps
 $EWT flash llm_motion -e ewatch_v20          # or -e ewatch for V2.1 boards (both build, 76.8 %)
 $EWT -P llm_motion run test/motion_bench.ewt     # FIRST: real ms per forward -> update this file
 $EWT -P llm_motion run test/motion_inject.ewt    # full on-device path with canned traces

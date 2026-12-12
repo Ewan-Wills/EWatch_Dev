@@ -78,7 +78,7 @@ fallback. Force one with `--backend ollama|llamacpp`; choose the model with
 ## Build
 
 ```sh
-export PLATFORMIO_CORE_DIR=/Users/ewills/Documents/EWatch/.pio-core-shortsapps
+export PLATFORMIO_CORE_DIR=~/Documents/EWatch/.pio-core-shortsapps
 cd EWatch_Firmware/ShortsApps/llmterm
 ~/.platformio/penv/bin/pio run -e ewatch
 ```
@@ -170,7 +170,7 @@ untouched.
 
 1. Build + flash + monitor (confirm boot), then **close the monitor**:
    ```sh
-   export PLATFORMIO_CORE_DIR=/Users/ewills/Documents/EWatch/.pio-core-shortsapps
+   export PLATFORMIO_CORE_DIR=~/Documents/EWatch/.pio-core-shortsapps
    cd EWatch_Firmware/ShortsApps/llmterm
    ~/.platformio/penv/bin/pio run -e ewatch -t upload -t monitor
    # watch the "=== EWatch boot ===" line, then Ctrl-C to release the port

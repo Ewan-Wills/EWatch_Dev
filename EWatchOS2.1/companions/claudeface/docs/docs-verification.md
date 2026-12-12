@@ -241,7 +241,7 @@ Spec summary being checked: hooks map `SessionStart→IDLE`, `UserPromptSubmit�
 14. **Notification event schema shown uses `reason`, not `message`/`title`** — the fetched example is `{"notification_type": "...", "tool_name": "...", "reason": "..."}`. `message`/`title` fields were NOT FOUND in the retrieved schema; if the spec's UI expects a `message`/`title` pair, it should instead use (or fall back to) `reason`.
 15. **`async`/HTTP hook types exist and could be used to POST rate-limit/status events directly to a URL** (`type: "http"`), which may simplify the "API-error hook→LIMITED" wiring versus a shell `command` hook — confirmed as a viable alternative implementation path, with config fields `url`, `headers`, `allowedEnvVars`, `timeout`, `statusMessage`, `if`.
 
-No other files were modified; only `/Users/ewills/Documents/EWatch/EWatch_Firmware/ClaudeFace/docs/docs-verification.md` was created.
+No other files were modified; only `~/Documents/EWatch/EWatch_Firmware/ClaudeFace/docs/docs-verification.md` was created.
 
 ---
 
