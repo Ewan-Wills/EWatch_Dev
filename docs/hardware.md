@@ -4,6 +4,11 @@ What is inside an EWatch and which pin of the ESP32-S3 drives it. This is for pe
 assistants) writing drivers and apps. EWatch has no pin header for your own wiring: every pin below
 goes to a part inside the watch, and USB-C is the only connector.
 
+The back of the V2.1 board does have a handful of bare test pads, used for bring-up: GPIO1, GPIO35,
+GPIO36, the I2C data line, serial TX, and the power rails (3V3, GND, USB and the regulator input). They
+sit inside the case. There is no pad for the I2C clock or for serial RX, so they are not a way to hang
+your own parts off the watch.
+
 The source of truth is [`EWatchOS2.1/src/drivers/pins.h`](../EWatchOS2.1/src/drivers/pins.h).
 [`EWatchOS2.1/PINOUT.md`](../EWatchOS2.1/PINOUT.md) is the same list with notes. If this page and
 `pins.h` disagree, `pins.h` is right.

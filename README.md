@@ -117,7 +117,8 @@ other people's projects. It is free to start.
 | Controls | touch, plus one side button |
 | Strap | 20 mm |
 
-There is no pin header for your own wiring: every pin goes to a part inside the watch.
+There is no pin header for your own wiring: every pin goes to a part inside the watch, apart from a few
+bring-up test pads on the back of the board.
 [docs/hardware.md](docs/hardware.md) lists which pin drives what, for anyone writing a driver.
 
 ## What is not here
