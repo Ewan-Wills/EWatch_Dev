@@ -172,8 +172,8 @@ documented `blockSleep` OR-chain, exactly as BaseOS/CLAUDE.md §10 suggests.)
 
 1. **Flash + monitor:**
    ```sh
-   export PLATFORMIO_CORE_DIR=/Users/ewills/Documents/EWatch/.pio-core-shortsapps
-   cd /Users/ewills/Documents/EWatch/EWatch_Firmware/ShortsApps/bookreader
+   export PLATFORMIO_CORE_DIR=~/Documents/EWatch/.pio-core-shortsapps
+   cd ~/Documents/EWatch/EWatch_Firmware/ShortsApps/bookreader
    ~/.platformio/penv/bin/pio run -e ewatch -t upload -t monitor
    ```
 2. On the watch: swipe up from the watch face → tap **Books**. Expect an empty

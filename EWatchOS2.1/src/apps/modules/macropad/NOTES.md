@@ -112,7 +112,7 @@ Last build: **SUCCESS** — RAM 61.2% (200468 B), Flash 54.3% (1708981 B of 3 MB
 
 1. Flash:
    ```sh
-   export PLATFORMIO_CORE_DIR=/Users/ewills/Documents/EWatch/.pio-core-shortsapps
+   export PLATFORMIO_CORE_DIR=~/Documents/EWatch/.pio-core-shortsapps
    cd ShortsApps/macropad
    ~/.platformio/penv/bin/pio run -e ewatch -t upload
    ```

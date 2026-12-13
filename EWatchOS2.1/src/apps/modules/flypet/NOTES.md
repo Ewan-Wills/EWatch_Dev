@@ -160,7 +160,7 @@ was not changed by the OS2.1 port.)
 
 1. Build + flash:
    ```sh
-   export PLATFORMIO_CORE_DIR=/Users/ewills/Documents/EWatch/.pio-core-shortsapps
+   export PLATFORMIO_CORE_DIR=~/Documents/EWatch/.pio-core-shortsapps
    cd EWatch_Firmware/ShortsApps/flypet
    ~/.platformio/penv/bin/pio run -e ewatch -t upload
    ```

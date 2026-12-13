@@ -203,7 +203,7 @@ falls back to the example header if no `.local.h` exists, so it always compiles.
    Leave camera defaults unless your cam is elsewhere.
 2. **Build + flash:**
    ```
-   export PLATFORMIO_CORE_DIR=/Users/ewills/Documents/EWatch/.pio-core-shortsapps
+   export PLATFORMIO_CORE_DIR=~/Documents/EWatch/.pio-core-shortsapps
    cd ShortsApps/printstream
    ~/.platformio/penv/bin/pio run -e ewatch -t upload -t monitor
    ```

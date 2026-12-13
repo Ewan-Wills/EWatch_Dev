@@ -167,7 +167,7 @@ it's slow: drop kN to 24, or add $Q's lookup-table lower bound.
 ## Hardware session (another session owns the watch; nothing here touched it)
 ```
 EWT="python3 $HOME/Documents/Claude Knowledge Base/firmware/knowledge/ewt.py"
-PLATFORMIO_CORE_DIR=/Users/ewills/Documents/EWatch/.pio-core-shortsapps $EWT flash ewwrite
+PLATFORMIO_CORE_DIR=~/Documents/EWatch/.pio-core-shortsapps $EWT flash ewwrite
 $EWT -P ewwrite run test/write.ewt          # smoke: letters, edits, chip fix, learning, swipe-r, back
 $EWT -P ewwrite tail 5 -g WRITE             # while Ewan writes by hand: real ms= and scores
 $EWT -P ewwrite record write.mp4 "goto Write; wait 20000" --short   # real-finger footage

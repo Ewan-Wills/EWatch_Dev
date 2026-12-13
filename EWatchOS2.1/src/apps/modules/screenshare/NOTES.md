@@ -156,8 +156,8 @@ WiFi + Spotify + games, not the stripped BaseOS copy.)
 
 1. Build + flash + monitor (isolated core):
    ```sh
-   export PLATFORMIO_CORE_DIR=/Users/ewills/Documents/EWatch/.pio-core-shortsapps
-   cd /Users/ewills/Documents/EWatch/EWatch_Firmware/ShortsApps/screenshare
+   export PLATFORMIO_CORE_DIR=~/Documents/EWatch/.pio-core-shortsapps
+   cd ~/Documents/EWatch/EWatch_Firmware/ShortsApps/screenshare
    ~/.platformio/penv/bin/pio run -e ewatch -t upload -t monitor
    ```
 2. On the watch: from the watch face swipe up → tap **Screenshare**. You should

@@ -141,7 +141,7 @@ daily history in one call with no API key and no crumb.
 ## Build (compiles clean — verified on OS2.1)
 
 ```sh
-export PLATFORMIO_CORE_DIR=/Users/ewills/Documents/EWatch/.pio-core-shortsapps
+export PLATFORMIO_CORE_DIR=~/Documents/EWatch/.pio-core-shortsapps
 cd ShortsApps/stocks
 ~/.platformio/penv/bin/pio run -e ewatch
 ```
@@ -153,7 +153,7 @@ Last result: **[SUCCESS]** — RAM 62.1% (203,492 B), Flash 54.9% (1,726,121 B).
 
 1. **Flash:**
    ```sh
-   export PLATFORMIO_CORE_DIR=/Users/ewills/Documents/EWatch/.pio-core-shortsapps
+   export PLATFORMIO_CORE_DIR=~/Documents/EWatch/.pio-core-shortsapps
    cd ShortsApps/stocks
    ~/.platformio/penv/bin/pio run -e ewatch -t upload
    ```

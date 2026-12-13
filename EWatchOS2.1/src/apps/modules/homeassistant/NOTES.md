@@ -84,7 +84,7 @@ Fill in `secrets/ha.local.h`:
 Then the normal flash:
 
 ```sh
-export PLATFORMIO_CORE_DIR=/Users/ewills/Documents/EWatch/.pio-core-shortsapps
+export PLATFORMIO_CORE_DIR=~/Documents/EWatch/.pio-core-shortsapps
 ~/.platformio/penv/bin/pio run -e ewatch -t upload -t monitor
 ```
 

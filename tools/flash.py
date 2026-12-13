@@ -30,7 +30,7 @@ import subprocess
 import sys
 import time
 
-DEF_CORE = "/Users/ewills/Documents/EWatch/.pio-core-shortsapps"
+DEF_CORE = os.path.expanduser("~/Documents/EWatch/.pio-core-shortsapps")
 PIO = os.path.expanduser("~/.platformio/penv/bin/pio")
 PORT_GLOB = "/dev/cu.usbmodem*"
 # esptool/pio strings that mean the flash genuinely completed.
